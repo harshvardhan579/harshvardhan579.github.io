@@ -6,11 +6,11 @@ import { projectsData } from '@/data/projects'
 import { Spring } from '@/lib/spring'
 import { filter } from '@/lib/interact'
 
-describe('The list', () => {
-  it('contains one visible link per project, with sound off', () => {
+describe('The portfolio', () => {
+  it('contains one title link per project, with sound off', () => {
     const { container } = render(<Home />)
     expect(container.querySelectorAll('[data-project]')).toHaveLength(6)
-    expect(screen.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /Sound/ })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('link', { name: /Email harshvardhan1singh1/ })).toHaveAttribute(
       'href',
       'mailto:harshvardhan1singh1@gmail.com',

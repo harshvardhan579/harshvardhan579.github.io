@@ -4,9 +4,10 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getProjectBySlug } from '@/data/projects'
 import { interact } from '@/lib/interact'
+import { ExampleState } from './ExampleState'
 import { Home } from './Home'
 import { Project } from './Project'
-import { Earlier, Navigation, Work } from './Lines'
+import { Earlier, Navigation, Work, Footer } from './Lines'
 
 const Page = memo(function Page({ page }: { page: string }) {
   const project = getProjectBySlug(page)
@@ -20,6 +21,7 @@ const Page = memo(function Page({ page }: { page: string }) {
           <h1 className="display">Projects</h1>
           <Work all />
           <Earlier />
+          <Footer />
         </>
       ) : (
         <Home />
@@ -34,9 +36,11 @@ export function Site({ initial }: { initial: string }) {
   useEffect(() => interact(root.current!, (keys) => flushSync(() => setPages(keys))), [])
   return (
     <main ref={root}>
-      {pages.map((page) => (
-        <Page key={page} page={page} />
-      ))}
+      <ExampleState>
+        {pages.map((page) => (
+          <Page key={page} page={page} />
+        ))}
+      </ExampleState>
     </main>
   )
 }

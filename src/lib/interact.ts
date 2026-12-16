@@ -26,12 +26,20 @@ export function filter(page: HTMLElement, category: string) {
   if (earlier) earlier.hidden = !earlier.querySelector('.row:not([hidden])')
 }
 
-const pagesForHash: Record<string, string> = { profile: 'about', selected: 'work' }
+const pagesForHash: Record<string, string> = {
+  profile: 'about',
+  selected: 'work',
+  experience: 'big-vision',
+  education: 'masters',
+}
 
 export function interact(root: HTMLElement, render: (pages: string[]) => void) {
   const events = new AbortController()
   const { signal } = events
   const sound = feedback()
+  document.addEventListener('pitch', (e) => sound.tick(false, 0, (e as CustomEvent<number>).detail), {
+    signal,
+  })
   const view = (key: string) => root.querySelector<HTMLElement>('[data-page="' + key + '"]')!
   const entry = (page: string, title: string): Visit => ({
     page,
@@ -76,6 +84,7 @@ export function interact(root: HTMLElement, render: (pages: string[]) => void) {
     const id = pagesForHash[key] || key
     const destination = document.getElementById(id)
     if (!destination || !page.contains(destination)) return
+    if (destination.closest('#academic') && id !== 'academic') folds.open('academic')
     folds.open(id)
     destination.scrollIntoView({ block: 'start' })
     measure()
@@ -116,7 +125,7 @@ export function interact(root: HTMLElement, render: (pages: string[]) => void) {
   }
   function open(link: HTMLAnchorElement, speed = 0) {
     if (transition) return
-    const slug = link.dataset.project!
+    const slug = link.dataset.project ?? link.dataset.case!
     const project = getProjectBySlug(slug)!
     const next = entry(slug, project.title + ' — ' + contactData.name)
     stack.splice(++index, stack.length, next)
@@ -150,7 +159,7 @@ export function interact(root: HTMLElement, render: (pages: string[]) => void) {
       )
         return
       focusOnReturn = event.detail === 0
-      if (el.matches('[data-project]')) {
+      if (el.matches('[data-project],[data-case]')) {
         event.preventDefault()
         open(el as HTMLAnchorElement)
       } else if (el.matches('[data-close]') && index) {

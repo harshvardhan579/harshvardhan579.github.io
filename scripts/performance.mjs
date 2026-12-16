@@ -31,11 +31,11 @@ for (const [width, height] of [
     }).observe({ type: 'layout-shift', buffered: true })
   })
   await page.goto(base)
-  await page.waitForSelector('[data-ready]')
+  await page.waitForSelector('canvas[data-ready]')
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(750)
   console.log(width, await page.evaluate(() => window.vitals))
-  for (const test of ['idle', 'run', 'inline', 'project']) {
+  for (const test of ['idle', 'maps']) {
     // Rendering task duration (including layout and paint) and rAF
     // intervals answer different questions. Collect the former separately
     // so the tracing overhead never affects the normal pacing benchmark.
@@ -59,33 +59,30 @@ for (const [width, height] of [
       async ({ test, mobile }) => {
         const samples = []
         const frame = () => new Promise(requestAnimationFrame)
-        const top = test === 'inline' ? document.getElementById('experience').offsetTop : 180
-        scrollTo(0, top)
+        const canvas = document.querySelector('canvas')
+        canvas.scrollIntoView({ block: 'center' })
         await new Promise((resolve) => setTimeout(resolve, 500))
-        const x = innerWidth / 2
+        const r = canvas.getBoundingClientRect()
         let last = await frame()
-        for (let i = 0; i < 180; i++) {
-          if (test === 'run') {
-            const y = 300 + 195 * Math.sin(0.08 * i)
-            if (mobile) scrollTo(0, y)
-            else
-              window.dispatchEvent(
-                new PointerEvent('pointermove', {
-                  pointerType: 'mouse',
-                  isPrimary: true,
-                  clientX: x,
-                  clientY: y,
-                }),
-              )
-          } else if (test !== 'idle' && i % 30 === 0) {
-            if (test === 'inline') document.querySelector('#big-vision button').click()
-            else if (i % 60 === 0) document.querySelector('#apiloom a').click()
-            else history.back()
+        for (let i = 0; i < 240; i++) {
+          if (test === 'maps') {
+            canvas.dispatchEvent(
+              new PointerEvent(i === 0 ? 'pointerdown' : 'pointermove', {
+                bubbles: true,
+                pointerType: mobile ? 'touch' : 'mouse',
+                isPrimary: true,
+                buttons: 1,
+                clientX: r.x + r.width * (0.5 + 0.49 * Math.sin(i * 0.087)),
+                clientY: r.y + r.height * (0.5 + 0.44 * Math.sin(i * 0.113)),
+              }),
+            )
           }
           const now = await frame()
           samples.push(now - last)
           last = now
         }
+        if (test === 'maps')
+          canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true }))
         return samples
       },
       { test, mobile },

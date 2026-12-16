@@ -1,3 +1,4 @@
+import { Mini } from './Mini'
 import type { ReactNode } from 'react'
 import { projectsData } from '@/data/projects'
 import { academicProjectsData } from '@/data/academicProjects'
@@ -5,7 +6,8 @@ import { contactData as person } from '@/data/contact'
 
 type LineProps = {
   title: string
-  hint?: string
+  hint?: ReactNode
+  lane?: ReactNode
   year?: string | number
   id: string
   category?: string
@@ -13,13 +15,16 @@ type LineProps = {
   next?: boolean
 }
 
-export function Line({ title, hint, year, id, category, children, next }: LineProps) {
+export function Line({ title, hint, lane, year, id, category, children, next }: LineProps) {
   const face = (
-    <span className="face">
-      <span className="slot">
-        <span className="title">{title}</span>
+    <span className={lane ? 'face time' : 'face'}>
+      <span className="description">
+        <span className="slot">
+          <span className="title">{title}</span>
+        </span>
+        {hint && <span className="hint">{hint}</span>}
       </span>
-      {hint && <span className="hint">{hint}</span>}
+      {lane}
       {year && <span className="year">{year}</span>}
     </span>
   )
@@ -80,15 +85,6 @@ export function Navigation({ index = false }: { index?: boolean }) {
   )
 }
 
-const excerpts = [
-  'Local-First AI API Runbooks',
-  'Bounded AI Workflows',
-  'Five Original Browser Games',
-  'Multimodal Claim Assessment',
-  'Real-Time Exercise Form Coaching',
-  'Six GPU/CPU Scheduling Strategies',
-]
-
 export function Work({ all = false }: { all?: boolean }) {
   return (
     <section id="work" data-filter-group="">
@@ -106,33 +102,65 @@ export function Work({ all = false }: { all?: boolean }) {
           <a href="/projects/">All projects</a>
         </div>
       )}
-      {projectsData.map((p, i) => (
-        <Line
-          key={p.slug}
-          id={p.slug}
-          title={p.title}
-          hint={excerpts[i]}
-          year={p.year}
-          category={p.category}
-        />
-      ))}
+      <div className="projects">
+        {projectsData.map((p, i) => {
+          const metric = p.metrics?.[[0, 1, 0, 0, 0, 1][i]]
+          return (
+            <article className="work-item" key={p.slug} id={p.slug} data-category={p.category}>
+              <Mini slug={p.slug} />
+              <h3>
+                <a href={'/projects/' + p.slug + '/'} data-project={p.slug}>
+                  <span className="title">{p.title}</span>
+                </a>
+              </h3>
+              <p className="quiet">{p.subtitle}</p>
+              {metric && (
+                <p className="metric">
+                  <strong>{metric.value}</strong> {metric.label}
+                </p>
+              )}
+              <nav className="links">
+                <a href={'/projects/' + p.slug + '/'} data-case={p.slug}>
+                  Case study
+                </a>
+                {p.github && <a href={p.github}>Source</a>}
+                {p.live && <a href={p.live}>Live</a>}
+                <span className="year">{p.year}</span>
+              </nav>
+            </article>
+          )
+        })}
+      </div>
     </section>
   )
 }
 
-export function Earlier() {
-  return (
+export function Earlier({ nested = false }: { nested?: boolean }) {
+  const items = academicProjectsData.map((p) => (
+    <Line key={p.slug} id={p.slug} title={p.title} year={p.year} category={p.category}>
+      <p className="quiet">{[p.category, p.institution, p.period].filter(Boolean).join(' · ')}</p>
+      <p>{p.summary}</p>
+      <Paragraphs items={p.highlights} />
+      <Words items={p.technologies} />
+      {p.github && <a href={p.github}>Source</a>}
+    </Line>
+  ))
+  return nested ? (
+    <>{items}</>
+  ) : (
     <section id="academic" data-filter-group="">
       <h2 className="group">Earlier work</h2>
-      {academicProjectsData.map((p) => (
-        <Line key={p.slug} id={p.slug} title={p.title} year={p.year} category={p.category}>
-          <p className="quiet">{[p.category, p.institution, p.period].filter(Boolean).join(' · ')}</p>
-          <p>{p.summary}</p>
-          <Paragraphs items={p.highlights} />
-          <Words items={p.technologies} />
-          {p.github && <a href={p.github}>Source</a>}
-        </Line>
-      ))}
+      {items}
     </section>
+  )
+}
+export function Footer() {
+  const hash = process.env.NEXT_PUBLIC_COMMIT
+  return (
+    <footer className="quiet">
+      <a href={person.github + '/harshvardhan579.github.io/commit/' + hash}>
+        Built <time>{process.env.NEXT_PUBLIC_BUILT}</time> · {hash?.slice(0, 8)}
+      </a>
+    </footer>
   )
 }

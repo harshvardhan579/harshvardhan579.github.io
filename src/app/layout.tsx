@@ -4,9 +4,9 @@ import { contactData as person } from '@/data/contact'
 import { profile } from '@/data/profile'
 import './globals.css'
 
-const bricolage = localFont({
-  src: './fonts/bricolage-grotesque-latin-wght-normal.woff2',
-  weight: '200 800',
+const recursive = localFont({
+  src: './fonts/Recursive.woff2',
+  weight: '300 800',
   display: 'swap',
 })
 
@@ -29,14 +29,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     sameAs: [person.github, person.linkedin],
   }
   return (
-    <html lang="en" className={bricolage.className}>
+    <html lang="en" className={recursive.className}>
       <body>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(personData) }}
         />
         <noscript>
-          <style>{'.panel{height:auto!important}.enhanced{display:none!important}'}</style>
+          <style>
+            {
+              '.panel{height:auto!important}.enhanced{display:none!important}.maps{background:center/contain no-repeat url(/attention-light.png);aspect-ratio:1} @media(prefers-color-scheme:dark){.maps{background-image:url(/attention-dark.png)}}'
+            }
+          </style>
         </noscript>
         {children}
       </body>

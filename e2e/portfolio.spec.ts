@@ -31,10 +31,10 @@ test('essentials, native links and optional sound', async ({ page, hasTouch, req
 })
 
 test('opens in place, reverses and preserves keyboard focus', async ({ page }) => {
-  await ready(page, '/?section=experience')
+  await ready(page)
+  await page.locator('#big-vision').scrollIntoViewIfNeeded()
   const job = page.locator('#big-vision button')
   await expect(job).toBeInViewport()
-  await page.keyboard.press('Tab')
   await job.focus()
   await expect(job).toBeFocused()
   await expect(job).toHaveAttribute('data-hot', '')
@@ -51,8 +51,9 @@ test('opens in place, reverses and preserves keyboard focus', async ({ page }) =
 
 test('real project URL, mid-open reversal, exact scroll and forward', async ({ page, hasTouch }) => {
   await ready(page)
-  await page.evaluate(() => scrollTo(0, 275))
-  const title = page.locator('#civicpulse a')
+  await page.locator('#civicpulse').evaluate((e) => e.scrollIntoView())
+  const scroll = await page.evaluate(() => scrollY)
+  const title = page.locator('#civicpulse [data-project]')
   await page.evaluate(() => {
     document.documentElement.dataset.same = 'yes'
   })
@@ -60,40 +61,40 @@ test('real project URL, mid-open reversal, exact scroll and forward', async ({ p
   await expect(page).toHaveURL(/\/projects\/civicpulse\/$/)
   await page.goBack()
   await settled(page, 'home')
-  expect(await page.evaluate(() => scrollY)).toBe(275)
+  expect(await page.evaluate(() => scrollY)).toBe(scroll)
   await expect(page.locator('html')).toHaveAttribute('data-same', 'yes')
   await page.goForward()
   await settled(page, 'civicpulse')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('CivicPulse')
   await press(page.locator('.heading'), hasTouch)
   await settled(page, 'home')
-  expect(await page.evaluate(() => scrollY)).toBe(275)
+  expect(await page.evaluate(() => scrollY)).toBe(scroll)
 })
 
 test('filter covers both groups, with no empty copy', async ({ page, hasTouch }) => {
   await ready(page, '/projects/')
   const choose = (name: string) => press(page.getByRole('button', { name, exact: true }), hasTouch)
   await choose('Hardware')
-  await expect(page.locator('.row:visible')).toHaveCount(1)
-  await expect(page.locator('.row:visible')).toContainText('Pipelined Processor')
+  await expect(page.locator('.row:visible,.work-item:visible')).toHaveCount(1)
+  await expect(page.locator('.row:visible,.work-item:visible')).toContainText('Pipelined Processor')
   await choose('Data')
   await expect(page.locator('#database-system-development')).toBeVisible()
   await choose('AI / ML')
   await expect(page.locator('#apiloom')).toBeVisible()
   await expect(page.locator('#comprehensive-blockchain-infrastructure')).not.toBeVisible()
   await choose('All')
-  await expect(page.locator('.row:visible')).toHaveCount(18)
+  await expect(page.locator('.row:visible,.work-item:visible')).toHaveCount(18)
 })
 
 test('old anchors and query strings reach content', async ({ page }) => {
   for (const [url, selector] of [
     ['/#work', '#work'],
-    ['/#contact', '#contact-body'],
-    ['/?tab=profile', '#about-body'],
+    ['/#contact', '#contact'],
+    ['/?tab=profile', '#about'],
     ['/?section=skills', '#skills'],
-    ['/?tab=education', '#education'],
+    ['/?tab=education', '#masters'],
     ['/projects/#academic', '#academic'],
-    ['/projects/apiloom/?tab=architecture', '#architecture-body'],
+    ['/projects/apiloom/?tab=architecture', '#architecture'],
     ['/projects/apiloom/?section=results', '#results'],
   ]) {
     await ready(page, url)
@@ -103,6 +104,8 @@ test('old anchors and query strings reach content', async ({ page }) => {
 
 test('peak widths stay inside the viewport after rotation', async ({ page, viewport }) => {
   await ready(page)
+  await page.locator('#academic > button').click()
+  await page.waitForTimeout(450)
   for (const size of [viewport!, { width: viewport!.height, height: viewport!.width }]) {
     await page.setViewportSize(size)
     const target = page.locator('#bert-yelp-review-curriculum button')
@@ -125,17 +128,18 @@ test('peak widths stay inside the viewport after rotation', async ({ page, viewp
 
 test('run follows focus or pointer, and reduced motion is immediate', async ({ page, hasTouch }) => {
   await ready(page)
-  const first = page.locator('#apiloom .title')
+  const first = page.locator('#big-vision .title')
+  await first.scrollIntoViewIfNeeded()
   const rest = await width(first)
   if (hasTouch)
     await page.evaluate(() => {
-      document.querySelector('#apiloom a')!.dispatchEvent(new KeyboardEvent('keydown'))
-      ;(document.querySelector('#apiloom a') as HTMLElement).focus()
+      document.querySelector('#big-vision button')!.dispatchEvent(new KeyboardEvent('keydown'))
+      ;(document.querySelector('#big-vision button') as HTMLElement).focus()
     })
   else await first.hover()
   await expect.poll(() => width(first)).toBeGreaterThan(rest * 1.25)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect.poll(() => first.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('640')
+  await expect.poll(() => first.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('710')
   await expect
     .poll(() => first.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a))
     .toBeCloseTo(20 / 27, 4)
@@ -218,7 +222,7 @@ test('without JavaScript, details and ordinary links remain usable', async ({ br
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL })
   await page.goto('/')
   await expect(page.getByText(/Mentored 100/)).toBeVisible()
-  await page.locator('#apiloom a').click()
+  await page.locator('#apiloom [data-project]').click()
   await expect(page.getByText('Acyclic Plan Schema')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Source' })).toBeVisible()
   await page.close()
@@ -226,7 +230,7 @@ test('without JavaScript, details and ordinary links remain usable', async ({ br
 
 test('name pressure and find-in-page disclosure', async ({ page }) => {
   await ready(page)
-  const letter = page.locator('.name span').nth(5)
+  const letter = page.locator('.name span span').nth(5)
   const weight = await letter.evaluate((el) => +getComputedStyle(el).fontWeight)
   const name = (await letter.boundingBox())!
   await page.mouse.move(name.x + name.width / 2, name.y + name.height / 2)
@@ -235,10 +239,10 @@ test('name pressure and find-in-page disclosure', async ({ page }) => {
     .toBeGreaterThan(weight + 120)
   await page.mouse.move(2, 1)
   await expect.poll(() => letter.evaluate((el) => +getComputedStyle(el).fontWeight)).toBe(weight)
-  const panel = page.locator('#about-body')
+  const panel = page.locator('#masters-body')
   await panel.dispatchEvent('beforematch')
   await expect(panel).toBeVisible()
-  await expect(page.locator('#about button')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#masters button')).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('a caught project tracks a drag and can be released back to work', async ({
@@ -247,8 +251,9 @@ test('a caught project tracks a drag and can be released back to work', async ({
   browserName,
 }) => {
   await ready(page)
-  await page.evaluate(() => scrollTo(0, 320))
-  await press(page.locator('#apiloom a'), hasTouch)
+  await page.locator('#apiloom').evaluate((e) => e.scrollIntoView())
+  const scroll = await page.evaluate(() => scrollY)
+  await press(page.locator('#apiloom [data-project]'), hasTouch)
   await settled(page, 'apiloom')
   const title = page.locator('.heading span')
   const box = (await title.boundingBox())!
@@ -284,5 +289,75 @@ test('a caught project tracks a drag and can be released back to work', async ({
     await page.mouse.up()
   }
   await settled(page, 'home')
-  expect(await page.evaluate(() => scrollY)).toBe(320)
+  expect(await page.evaluate(() => scrollY)).toBe(scroll)
+})
+
+test('all words and maps are reachable, without shifting the timeline', async ({ page, hasTouch }) => {
+  await ready(page)
+  const canvas = page.locator('canvas[data-ready]')
+  await canvas.waitFor()
+  const timeline = page.locator('.timeline')
+  const top = () => timeline.evaluate((el) => el.getBoundingClientRect().top + scrollY)
+  const initial = await top()
+  await canvas.press('Home')
+  await expect(canvas).toHaveAttribute('aria-valuenow', '1')
+  await canvas.press('End')
+  await expect(canvas).toHaveAttribute('aria-valuenow', '144')
+  await canvas.press('ArrowLeft')
+  await expect(canvas).toHaveAttribute('aria-valuenow', '143')
+  const words = page.locator('[data-word]')
+  await expect(words).toHaveCount(24)
+  await words.nth(18).press('ArrowRight')
+  await expect(words.nth(19)).toBeFocused()
+  await press(words.nth(4), hasTouch)
+  await expect(words.nth(4)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.caption')).toContainText('computer-vision')
+  expect(await top()).toBeCloseTo(initial, 0)
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await press(canvas, hasTouch)
+  await expect(page.locator('.caption')).toContainText('FacebookAI/roberta-base')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    page.viewportSize()!.width,
+  )
+})
+test('examples respond and preserve state through a project turn', async ({ page, hasTouch }) => {
+  await ready(page)
+  const tap = async (selector: string) => press(page.locator(selector), hasTouch)
+  await tap('#apiloom .go')
+  await tap('#apiloom .go')
+  await expect(page.locator('#apiloom .mini')).toContainText('UNKNOWN_OUTCOME')
+  await tap('#civicpulse .invalid')
+  await expect(page.locator('#civicpulse')).toContainText('All three match')
+  await tap('#civicpulse [data-case]')
+  await settled(page, 'civicpulse')
+  await expect(page.locator('.showcase')).toContainText('All three match')
+  await expect(page.locator('.reading')).toContainText('3 of 3')
+  await page.locator('.number').first().press('ArrowRight')
+  await expect(page.locator('.reading')).toContainText('2 of 3')
+  await page.locator('.number').first().press('ArrowLeft')
+  await page.goBack()
+  await settled(page, 'home')
+  await expect(page.locator('#civicpulse')).toContainText('All three match')
+  await tap('.game-control')
+  await expect(page.locator('.game-control')).toContainText('Pause')
+  await tap('.game-control')
+  await tap('.graph button:last-child')
+  await expect(page.locator('.evidence .bad').first()).toContainText('Cost')
+  await tap('.hip')
+  await expect(page.locator('.form')).toContainText('Now lift')
+  await tap('.hip')
+  await expect(page.locator('.reps strong')).toHaveText('1')
+  await tap('.actions button:nth-child(3)')
+  await expect(page.locator('.scheduler')).toContainText('Optimal across 256')
+})
+test('skills name the work and deep sections alone are collapsed', async ({ page, hasTouch }) => {
+  await ready(page)
+  await press(page.getByRole('button', { name: 'PyTorch', exact: true }), hasTouch)
+  await expect(page.locator('#ai-ml .usage')).toContainText('Hybrid ML Scheduler')
+  await ready(page, '/projects/apiloom/')
+  for (const selector of ['#results', '#details', '#architecture figure', '#tools', '#improvements'])
+    await expect(page.locator(selector)).toBeVisible()
+  await expect(page.locator('#decisions-body')).not.toBeVisible()
+  await page.locator('#decisions button').press('Enter')
+  await expect(page.locator('#decisions-body')).toBeVisible()
 })

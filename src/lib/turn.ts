@@ -8,9 +8,9 @@ export type Visit = {
   title: string
 }
 
-// Both pages share one title during a turn. The lower page keeps its scroll
-// coordinates while its two halves part around the link. The upper page
-// already has its final layout, so reversing needs no second layout pass.
+// A turn shares the miniature from a card, or the title from the next link.
+// Lay out both endpoints once. Reversing preserves velocity and needs
+// no second measurement, even after a drag starts halfway through.
 export function turn(
   lower: HTMLElement,
   upper: HTMLElement,
@@ -24,6 +24,8 @@ export function turn(
   const line = lower.querySelector<HTMLElement>('[data-project="' + to.page + '"]')!
   const label = line.querySelector<HTMLElement>('.title')!
   const heading = upper.querySelector<HTMLElement>('.heading span')!
+  const source = line.closest('.work-item')?.querySelector<HTMLElement>('.mini')
+  const target = upper.querySelector<HTMLElement>('.showcase .mini')
   const below: HTMLElement[] = []
   for (let node = line.parentElement; node && node !== lower; node = node.parentElement) {
     for (let el = node.nextElementSibling; el; el = el.nextElementSibling) below.push(el as HTMLElement)
@@ -40,12 +42,39 @@ export function turn(
   const center = dest + scrollY
   const ratio = a.width / b.width
   const viewport = innerHeight
-  const travel = origin - dest
-  line.style.visibility = 'hidden'
+
+  // Use the example as the viewport onto the destination. Scaling the page
+  // around the miniature keeps its contents together, including on reversal.
+  const start = source?.getBoundingClientRect()
+  const end = target?.getBoundingClientRect()
+  const pageBox = upper.getBoundingClientRect()
+  if (source) source.style.visibility = 'hidden'
+  else line.style.visibility = 'hidden'
+  upper.style.transformOrigin = 'top left'
+  const travel =
+    start && end ? start.y - end.y + (dest - end.y) * (start.height / end.height - 1) : origin - dest
+  if (start) {
+    lower.style.transformOrigin =
+      start.x + start.width / 2 - pageBox.x + 'px ' + (start.y + start.height / 2 + from.scroll) + 'px'
+    upper.classList.add('sharing')
+  }
 
   function paint() {
     const t = clamp(progress.value)
     const rest = 1 - t
+    if (start && end && source) {
+      const sx = t + (rest * start.width) / end.width,
+        sy = t + (rest * start.height) / end.height
+      const x = end.x - pageBox.x,
+        y = end.y - pageBox.y
+      const dx = (start.x - end.x) * rest + x * (1 - sx)
+      const dy = (start.y - end.y) * rest + y * (1 - sy) + offset.value
+      upper.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')'
+      lower.style.transform = 'scale(' + (1 + 0.12 * t) + ')'
+      lower.style.opacity = String(clamp(1 - 3.6 * t))
+      upper.style.setProperty('--reading', String(clamp((t - 0.26) / 0.74)))
+      return
+    }
     const y = rest * travel + offset.value
     const top = (center - a.height * 0.55) * rest
     const bottom = center + a.height * 0.55 + (viewport + to.scroll - center) * t
@@ -64,6 +93,11 @@ export function turn(
     lower.style.top = lower.style.transform = ''
     for (const node of below) node.style.transform = ''
     line.style.visibility = ''
+    if (source) source.style.visibility = ''
+    lower.style.transformOrigin = lower.style.opacity = ''
+    upper.classList.remove('sharing')
+    upper.style.removeProperty('--reading')
+    upper.style.transformOrigin = ''
     if (line.closest('.next')) {
       line.closest('section')!.style.transform = ''
       line.querySelector<HTMLElement>('.slot')!.style.transform = ''

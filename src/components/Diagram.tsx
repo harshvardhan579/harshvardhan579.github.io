@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 // Each inner list is a stage. Adjacent items in a stage run side by side.
 type Stage = string[][]
 const flows: Record<string, [string, ...Stage[]]> = {
@@ -66,15 +67,54 @@ export function Diagram({ slug }: { slug: string }) {
     <figure>
       <figcaption>{caption}</figcaption>
       {stages.map((stage, i) => (
-        <div key={i} className="stage">
-          {stage.map(([name, value, note]) => (
-            <div key={name}>
-              <span>{name}</span>
-              {value && <strong>{value}</strong>}
-              {note && <span>{note}</span>}
-            </div>
-          ))}
-        </div>
+        <Fragment key={i}>
+          {i > 0 && (
+            <svg
+              className="connectors"
+              aria-hidden="true"
+              viewBox="0 0 100 44"
+              preserveAspectRatio="none"
+            >
+              {stages[i - 1].flatMap((_, from) =>
+                stage.map((__, to) => {
+                  const a = ((from + 0.5) * 100) / stages[i - 1].length,
+                    b = ((to + 0.5) * 100) / stage.length
+                  return (
+                    <path
+                      key={from + '-' + to}
+                      d={'M' + a + ' 0 C' + a + ' 26 ' + b + ' 18 ' + b + ' 44'}
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      fill="none"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )
+                }),
+              )}
+            </svg>
+          )}
+          <div className="stage">
+            {stage.map(([name, value, note]) => (
+              <div key={name}>
+                <span>{name}</span>
+                {value && <strong>{value}</strong>}
+                {note && (
+                  <span>
+                    {note.startsWith('UNKNOWN_') ? (
+                      <>
+                        UNKNOWN_
+                        <wbr />
+                        {note.slice(8)}
+                      </>
+                    ) : (
+                      note
+                    )}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </Fragment>
       ))}
     </figure>
   )

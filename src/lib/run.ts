@@ -19,7 +19,7 @@ export function run(page: HTMLElement, tick: Tick) {
     visible: true,
   }))
   const name = page.querySelector<HTMLElement>('.name')
-  const letters = [...page.querySelectorAll<HTMLElement>('.name span')].map((span) => ({
+  const letters = [...page.querySelectorAll<HTMLElement>('.name span span')].map((span) => ({
     span,
     x: 0,
     y: 0,
@@ -76,8 +76,8 @@ export function run(page: HTMLElement, tick: Tick) {
     for (const { pressure, span } of letters) {
       if (pressure.value === pressure.target && !pressure.velocity) continue
       moving = pressure.step(dt, pressure.target > pressure.value ? 48 : 23) || moving
-      span.style.letterSpacing = pressure.value ? -0.055 + 0.045 * clamp(pressure.value) + 'em' : ''
-      span.style.fontWeight = pressure.value ? String(Math.round(490 + 310 * clamp(pressure.value))) : ''
+      span.style.letterSpacing = pressure.value ? -0.035 + 0.04 * clamp(pressure.value) + 'em' : ''
+      span.style.fontWeight = pressure.value ? String(Math.round(500 + 300 * clamp(pressure.value))) : ''
     }
     return moving
   })
@@ -176,7 +176,7 @@ export function run(page: HTMLElement, tick: Tick) {
         span.style.fontWeight = span.style.letterSpacing = ''
         pressure.jump(0)
       }
-      radius = name.offsetHeight * 0.56
+      radius = letters[0].span.offsetHeight * 0.56
       for (const letter of letters) {
         const rect = letter.span.getBoundingClientRect()
         letter.x = rect.left + rect.width / 2
