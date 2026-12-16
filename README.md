@@ -1,105 +1,51 @@
-# Harshvardhan Singh — Retro-Future Editorial Engineering Archive
+# Harshvardhan Singh
 
-The official personal portfolio and engineering case-study dossier platform of **Harshvardhan Singh** (**AI Engineer · Software Engineer**).
+[harshvardhan579.github.io](https://harshvardhan579.github.io) is a static Next.js site about my work in AI and software engineering.
 
-Designed in the **Retro-Future Editorial** aesthetic: a synthesis of 1980s technical engineering journals, archival dossiers, and print typesetting paired with 2026 spring physics, in-place archival card transitions, and strict zero-cliché minimalism.
+## Run locally
 
----
+Use Node.js 22 or newer. Install with `npm ci` and run `npm run dev` for editing.
 
-## 🎨 Visual Identity: Paper & Ink
+To preview the same static files that GitHub Pages serves, run the following command and open [127.0.0.1:3000](http://127.0.0.1:3000).
 
-- **Primary Paper Base**: `#F3EBDD` (Warm off-white with subtle print grain)
-- **Secondary Paper / Active Sheets**: `#E8DDCA` & `#FAF6ED`
-- **Primary Ink**: `#1D1511` (Very dark warm brown)
-- **Rules & Separators**: `#BEB09C` (Printed double and single rules)
-- **Accents**: Restrained `#8C4432` (Aged rust) & `#96754E` (Aged brass)
-- **Typography**: [Newsreader](https://fonts.google.com/specimen/Newsreader) (Editorial Serif) + [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono) (Technical Typewriter Monospace) + [Inter](https://fonts.google.com/specimen/Inter)
-
----
-
-## 🏛️ Website Architecture: Compact 3-Screen Flow
-
-The homepage drastically reduces vertical scroll down to **~2.3 viewports** by introducing an in-place **Portfolio Desk**:
-
-```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ SCREEN 1: HERO MASTHEAD                                                     │
-│ THE HARSHVARDHAN SINGH ARCHIVE · VOL. 01 · 2026                             │
-│ Large Serif Headline · Value Statement · Layered Archival Metadata Card    │
-├─────────────────────────────────────────────────────────────────────────────┤
-│ SCREEN 2: PORTFOLIO DESK (Interactive Archival Tab Folio)                   │
-│ ┌───────────────┬─────────────────────────────────────────────────────────┐ │
-│ │ 01 WORK       │ Flagship Project Deck (APILoom, CivicPulse, etc.)       │ │
-│ │ 02 EXPERIENCE │ Big Vision (10K+ uploads/day) & Penn State              │ │
-│ │ 03 SKILLS     │ 3-Column Typographical Capability Inventory             │ │
-│ │ 04 EDUCATION  │ RIT (MS CS) & Penn State (BS CS) Academic Records       │ │
-│ │ 05 PROFILE    │ Biography, 4 Focus Disciplines & 4 Core Tenets          │ │
-│ └───────────────┴─────────────────────────────────────────────────────────┘ │
-├─────────────────────────────────────────────────────────────────────────────┤
-│ SCREEN 3: COMPACT DISPATCH / CONTACT CLOSING                                │
-│ Direct correspondence actions (Email, Résumé PDF, LinkedIn, GitHub)         │
-└─────────────────────────────────────────────────────────────────────────────┘
+```sh
+npm run build && npm start
 ```
 
-- **Dedicated Archive Route (`/projects`)**: Searchable full table archive of all 8 production systems and experiments with category filtering.
-- **Deep-Dive Case Study Dossiers (`/projects/[slug]`)**: Tabbed dossier interface (`OVERVIEW`, `ARCHITECTURE`, `AI / ML`, `DECISIONS`, `CHALLENGES`, `RESULTS`) with printable monochrome schematics.
+The export lives in `out/`. The local server only listens on the loopback interface. Set `PORT` to use another port.
 
----
+## How it works
 
-## ⚡ Tech Stack
+- One set of components renders the home page, the [project list](https://harshvardhan579.github.io/projects/) and each project. The static HTML contains the copy and links. With JavaScript disabled, the details stay expanded.
+- A pointer, keyboard focus or native touch scrolling moves the emphasis through the list. The resting buttons provide the measurements. Only their contents move.
+- Select a project to open its own URL. Use Back, select the heading, or drag the heading down to return to the list. A direct visit has a regular link back to Work.
+- Tap the next title or start a fresh upward drag at the end of the page. Wheel events and momentum cannot advance to another project.
+- Sound starts off. Turning it on enables Web Audio and a light tap where vibration is supported. The site follows system color and motion preferences.
 
-- **Framework**: [Next.js 16 (App Router)](https://nextjs.org/) + React 19
-- **Language**: [TypeScript (Strict Mode)](https://www.typescriptlang.org/)
-- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) + CSS Custom Properties Design Tokens
-- **Motion & 3D Physics**: [Framer Motion](https://www.framer.com/motion/) (with `prefers-reduced-motion` compliance)
-- **Icons**: Restrained [Lucide React](https://lucide.dev/) + Custom SVG brand marks
-- **Testing**: [Vitest](https://vitest.dev/) (Unit) + [Playwright](https://playwright.dev/) (E2E & Visual QA)
+## Editing
 
----
+The project, experience, education, skill and contact data live in `src/data/`. The introduction, biography and invitation are in `src/data/profile.ts`. The six diagrams use the stage lists in `src/components/Diagram.tsx`.
 
-## 🚀 Quick Start
+The interaction code lives in `src/lib/`. Bricolage Grotesque and its license are in `src/app/fonts/`. Run `node scripts/preview.mjs` to regenerate the social preview with the local font.
 
-### 1. Install Dependencies
-```bash
-npm install
-```
+## Checks
 
-### 2. Run Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### 3. Run Production Build
-```bash
-npm run build
-npm run start
-```
-
----
-
-## 🧪 Testing & Quality Assurance
-
-```bash
-# Run Vitest unit tests
-npm run test
-
-# Run ESLint check
+```sh
 npm run lint
-
-# Run TypeScript typecheck
-npx tsc --noEmit
-
-# Run Playwright E2E and visual tests (Desktop 1440x900 & Mobile 390x844)
-npx playwright test
+npm run typecheck
+npm test
+npm run build
+npm run content
+npx playwright install chromium webkit
+npm run e2e
 ```
 
----
+The content check compares page text and link destinations with the pre-redesign snapshot. A fresh checkout needs the history containing commit `f346c49` to reconstruct it. Scripts and templates are excluded.
 
-## 🔒 Zero Fabrication Safety
-All external links (GitHub repos, LinkedIn, Email, Résumé PDF) are configured in `src/data/social.ts` and `src/data/projects.ts`. Any link marked with `TODO_` is automatically and cleanly omitted from the UI to prevent broken links.
+Playwright starts the static server automatically. To use a running server instead, set `PLAYWRIGHT_TEST_BASE_URL`. The tests cover both engines at 1440×900, 390×844 and 320×568. The small viewports enable touch.
 
----
+With the static server running, use `npm run benchmark` for Chromium frame intervals, LCP and CLS under 4× CPU throttling. Run `npm run benchmark -- --trace` separately to time main-thread frame tasks. Both use a local connection. The idle sample gives a reference for the browser's refresh timing.
 
-## 📄 License
-MIT © Harshvardhan Singh
+## Publishing
+
+A push to `main` publishes the export through the existing GitHub Pages workflow. Keep design experiments on a separate branch.
