@@ -1,18 +1,15 @@
-import { ExperienceItem } from '@/types/portfolio';
-
-export const experienceData: ExperienceItem[] = [
+export const experienceData = [
   {
     role: 'Gen AI & ML Engineering Intern',
     company: 'Big Vision',
     location: 'Remote – San Diego, CA',
-    period: 'May 2023 — Jul 2023',
+    period: 'May 2023 to Jul 2023',
     type: 'Internship',
     summary:
-      'Full-stack engineer for a GPT-powered document intelligence platform architected toward 10,000+ uploads/day linking PaddleOCR extraction to structured GPT document querying.',
+      'I built the web app and backend for a tool that reads scanned documents and answers questions about them.',
     bullets: [
-      'Full-stack engineer for a GPT-powered document platform architected toward 10,000+ uploads/day: built the React/TypeScript frontend and FastAPI backend linking PaddleOCR extraction to GPT document querying.',
-      'Detection degraded on real scans varying in resolution, orientation, and layout; tuned PaddleOCR hyperparameters and reworked preprocessing to recover quality before documents reached the GPT step.',
-      'Environment drift kept breaking deploys; standardized services under Docker Compose so a full stack came up in one command, and added Pytest/Jest coverage over the upload and extraction paths.',
+      'We designed it for 10,000+ uploads a day. I tuned PaddleOCR for scans with different layouts and resolutions.',
+      'I set up Docker Compose and tested the upload and text extraction paths with Pytest and Jest.',
     ],
     technologies: [
       'React',
@@ -25,27 +22,17 @@ export const experienceData: ExperienceItem[] = [
       'Pytest',
       'Jest',
     ],
-    verifiedMetrics: [
-      { label: 'Target Platform Capacity', value: '10,000+ uploads/day' },
-    ],
   },
   {
     role: 'Learning Assistant',
     company: 'Penn State University',
     location: 'University Park, PA',
-    period: 'Aug 2022 — May 2023',
+    period: 'Aug 2022 to May 2023',
     type: 'Academic',
-    summary:
-      'Supported undergraduate engineering students in systems programming, computer architecture, digital logic, and embedded design laboratories.',
+    summary: 'I helped 100+ students a week debug C, assembly and digital circuits.',
     bullets: [
-      'Mentored 100+ students weekly through debugging low-level C, assembly, memory management, and digital logic circuits.',
-      'Developed automated grading scripts in Python/Bash to evaluate student lab submissions against unit test suites.',
-      'Conducted weekly review workshops covering pointer arithmetic, concurrency primitives, and hardware description concepts.',
+      'I wrote Python and Bash scripts to grade labs and ran weekly reviews on pointers, concurrency and hardware.',
     ],
     technologies: ['C', 'Assembly', 'Digital Logic', 'Python', 'Bash', 'GDB'],
-    verifiedMetrics: [
-      { label: 'Students Mentored', value: '100+ / week' },
-      { label: 'Lab Grading Automation', value: 'Python / Bash' },
-    ],
   },
-];
+]

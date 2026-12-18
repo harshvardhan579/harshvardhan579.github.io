@@ -15,10 +15,4 @@ export const contactData = {
   githubDisplay: 'github.com/harshvardhan579',
   location: 'Dallas, TX (Open to Relocation)',
   resumeUrl: '/Harshvardhan_Resume_August.pdf',
-} as const;
-
-export function isLinkValid(url: string | undefined | null): boolean {
-  if (!url) return false;
-  if (url.startsWith('TODO_') || url.includes('TODO')) return false;
-  return true;
-}
+} as const

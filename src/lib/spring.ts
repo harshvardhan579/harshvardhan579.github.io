@@ -46,5 +46,4 @@ export function loop(draw: (seconds: number) => boolean) {
 }
 
 export const clamp = (x: number) => Math.min(1, Math.max(0, x))
-export const bell = (x: number) => Math.exp(-0.5 * x * x)
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches

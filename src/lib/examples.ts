@@ -1,22 +1,5 @@
 import { clamp } from './spring'
 
-export type Phase = 'review' | 'sending' | 'confirmed' | 'unknown'
-export function request(phase: Phase, event: 'approve' | 'cut' | 'response' | 'reset'): Phase {
-  if (phase === 'review' && event === 'approve') return 'sending'
-  if (phase === 'sending') {
-    if (event === 'cut') return 'unknown'
-    if (event === 'response') return 'confirmed'
-  }
-  if (event === 'reset' && (phase === 'unknown' || phase === 'confirmed')) return 'review'
-  return phase
-}
-
-export const brief = [18, 3, 240]
-export const errors = (draft: number[]) => brief.map((value, i) => value !== draft[i])
-export const citations = [[0, 1], [2]]
-export const coverage = (sources: boolean[]) =>
-  citations.map((ids) => ids.filter((i) => sources[i]).length)
-
 export type Job = [number, number]
 export const jobs: Job[] = [
   [3, 8],
@@ -28,14 +11,6 @@ export const jobs: Job[] = [
   [6, 14],
   [2, 5],
 ]
-export function sample(): Job[] {
-  return jobs.map(() => {
-    const t = 2 + Math.floor(Math.random() * 6)
-    return Math.random() < 0.62
-      ? [t, Math.floor(t * (2 + Math.random() * 1.6))]
-      : [t + 3, Math.max(2, t - 1)]
-  })
-}
 export function schedules(batch: Job[]) {
   const order = batch.map((_, i) => i)
   function place(ids: number[], mask?: number) {
@@ -87,60 +62,4 @@ export function squat(prev: Squat, depth: number) {
   const angle = pose(depth).angle
   const complete = prev.down && angle > 155
   return { depth, down: angle < 95 || (prev.down && !complete), reps: prev.reps + Number(complete) }
-}
-
-export function initialGame() {
-  return {
-    x: 160,
-    y: 142,
-    vx: 103,
-    vy: -159,
-    paddle: 160,
-    bricks: Array.from({ length: 55 }, () => true),
-    points: 0,
-    status: 'ready' as 'ready' | 'playing' | 'lost' | 'cleared',
-  }
-}
-export type Game = ReturnType<typeof initialGame>
-export function advance(game: Game, seconds: number, paddle: number) {
-  const g = { ...game }
-  if (g.status !== 'playing') return g
-  // Substeps prevent tunnelling when a frame stalls.
-  const n = Math.ceil(seconds * 120)
-  for (let step = 0; step < n; step++) {
-    const dt = seconds / n
-    g.paddle += (Math.min(282, Math.max(38, paddle)) - g.paddle) * (1 - Math.exp(-dt * 32))
-    g.x += g.vx * dt
-    g.y += g.vy * dt
-    if (g.x <= 5 || g.x >= 315) {
-      g.vx = Math.abs(g.vx) * (g.x <= 5 ? 1 : -1)
-      g.x = Math.min(315, Math.max(5, g.x))
-    }
-    if (g.y <= 5) {
-      g.vy = Math.abs(g.vy)
-      g.y = 5
-    }
-    if (g.y >= 168 && g.y < 178 && Math.abs(g.x - g.paddle) < 39 && g.vy > 0) {
-      g.vy = -Math.abs(g.vy)
-      g.vx = (g.x - g.paddle) * 5 + g.vx * 0.21
-    }
-    if (g.y > 195) {
-      g.status = 'lost'
-      break
-    }
-    const col = Math.floor((g.x - 6) / 28),
-      row = Math.floor((g.y - 5) / 15)
-    const i = row * 11 + col
-    if (col >= 0 && col < 11 && row >= 0 && row < 5 && g.bricks[i]) {
-      g.bricks = [...g.bricks]
-      g.bricks[i] = false
-      g.points += 5 - row
-      g.vy = -g.vy
-      if (!g.bricks.some(Boolean)) {
-        g.status = 'cleared'
-        break
-      }
-    }
-  }
-  return g
 }

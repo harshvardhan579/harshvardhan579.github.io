@@ -1,100 +1,85 @@
-// Compare the exported, script-free DOM with the text before the redesign.
-// Run once with --collect before editing. Keep the snapshot outside the build.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { execFileSync } from 'node:child_process'
 import { JSDOM } from 'jsdom'
 import ts from 'typescript'
-
-const file = process.argv[3] ?? 'review/content.json'
-const read = (path) => readFileSync(path, 'utf8')
-// A fresh checkout can recreate the same baseline from the parent revision.
-const original = (path) =>
-  execFileSync('git', ['show', 'f346c499f54cc2a21d1c3efd91be991bf34b3396:' + path], { encoding: 'utf8' })
-const clean = (text) => text.replace(/\s+/g, ' ').trim()
-function strings(obj) {
-  if (typeof obj === 'string' || typeof obj === 'number') return obj ? [String(obj)] : []
-  if (!obj || typeof obj !== 'object') return []
-  return Object.entries(obj).flatMap(([key, value]) =>
-    ['index', 'number', 'slug', 'id'].includes(key) ? [] : strings(value),
-  )
-}
-
-function collect() {
-  // Resolve the original TypeScript literal data, including social aliases.
-  function load(name) {
-    const exports = {}
-    const source = ts.transpile(original('src/data/' + name + '.ts'), {
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const read = (file) => readFileSync(file, 'utf8')
+const clean = (t) => String(t).replace(/\s+/g, ' ').trim()
+function load(name) {
+  const values = {}
+  new Function(
+    'exports',
+    ts.transpile(read('src/data/' + name + '.ts'), {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ES2022,
-    })
-    new Function('exports', 'require', source)(exports, (id) => load(id.slice(2)))
-    return exports
-  }
-  const component = (path) => original('src/components/' + path + '.tsx')
-  const paragraphs = (path) =>
-    Array.from(component(path).matchAll(/<p(?: [^>]*)?>(.*?)<\/p>/gs), (match) =>
-      clean(JSDOM.fragment(match[1]).textContent),
-    )
-  const personal = {
-    intro: paragraphs('home/EditorialHero')[0],
-    bio: paragraphs('portfolio/ProfileFile').slice(0, 2),
-    focus: Array.from(
-      component('portfolio/ProfileFile').matchAll(/title: '(.+)',\s+description: '(.+)',/g),
-      ([, title, description]) => ({ title, description }),
-    ),
-    heading: clean(component('home/EditorialContact').match(/<h2[^>]*>(.*?)<\/h2>/s)[1]),
-    invitation: paragraphs('home/EditorialContact')[0],
-  }
-  const diagrams = {}
-  for (const [, slug, html] of component('portfolio/SchematicFigure').matchAll(
-    /case '(.+?)':\s+return \((.*?)\);/gs,
-  )) {
-    // Remove figure numbers, repeated project labels, stage numbers and brackets.
-    diagrams[slug] = Array.from(html.matchAll(/>([^<>]+)</g), ([, t]) =>
-      clean(t.replace(/^FIG\. .*? — |STAGE \d+( \/ )?|[\[\]↓]/g, '')),
-    )
-      .filter(Boolean)
-      .filter((_, i) => i !== 1)
-  }
-  const earlier = strings(load('academicProjects'))
-  const home = ['contact', 'social', 'principles', 'experience', 'education', 'skills'].flatMap((key) =>
-    strings(load(key)),
-  )
-  const pages = { '/': [...home, ...earlier, ...strings(personal)], '/projects/': [...earlier] }
-  for (const p of load('projects').projectsData) {
-    for (const path of ['/', '/projects/'])
-      pages[path].push(p.title, String(p.year), '/projects/' + p.slug + '/')
-    pages['/projects/' + p.slug + '/'] = [...strings(p), ...diagrams[p.slug]]
-  }
-  return { personal, diagrams, pages }
+    }),
+  )(values)
+  return values[name + 'Data'] ?? values[name]
 }
-
-const collecting = process.argv[2] === '--collect'
-const snapshot = collecting || !existsSync(file) ? collect() : JSON.parse(read(file))
-if (collecting) {
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify(snapshot, null, 2))
-}
-let count = 0
-for (const [path, expected] of Object.entries(snapshot.pages)) {
-  count += expected.length
-  if (collecting) continue
-  const { document } = new JSDOM(read('out' + path + 'index.html')).window
-  document.querySelectorAll('script, style, template, noscript').forEach((node) => node.remove())
-  const text = clean(document.body.textContent)
-  const links = new Set([...document.links].map((a) => a.getAttribute('href')))
-  for (const line of expected) {
-    const url = /^(https?:|mailto:|tel:|\/)/.test(line)
-    if (url ? links.has(line) : text.includes(clean(line))) continue
-    console.error(path, 'missing', line)
-    process.exitCode = 1
+let checks = 0
+function html(path) {
+  const d = new JSDOM(read('out/' + path + 'index.html')).window.document
+  d.querySelectorAll('script,style,noscript').forEach((s) => s.remove())
+  const body = clean(d.body.textContent)
+  assert.doesNotMatch(body, /—|99\.8%|zero hallucination|family/i)
+  const targets = [...d.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+  function check(...parts) {
+    for (const part of parts.flat(Infinity)) {
+      if (!part) continue
+      const match = /^(?:https?:|mailto:|tel:|\/)/.test(part)
+        ? targets.includes(part)
+        : body.includes(clean(part))
+      assert(match, path + ' missing ' + part)
+      checks++
+    }
   }
+  return { check, d }
 }
-console.log(
-  collecting ? 'Collected' : 'Checked',
-  count,
-  'content entries across',
-  Object.keys(snapshot.pages).length,
-  'pages',
+const home = html(''),
+  work = html('projects/')
+const person = load('contact')
+home.check(
+  person.name,
+  person.resumeUrl,
+  person.github,
+  person.linkedin,
+  person.emailHref,
+  person.email,
+  load('profile').intro,
+  'FacebookAI/roberta-base',
 )
+const prototype = new JSDOM(read('reference/night-prototype.html')).window.document
+const about = (d) => [...d.querySelectorAll('h2,p')].map((el) => clean(el.textContent))
+assert.deepEqual(about(home.d.querySelector('#about')), about(prototype.querySelector('#ab')))
+for (const g of load('skills')) home.check(g.title, g.skills)
+for (const p of load('projects')) {
+  const path = 'projects/' + p.slug + '/'
+  home.check(p.title, p.summary, p.shortTools, '/' + path, p.live, p.github)
+  work.check(p.title, p.summary, '/' + path)
+  const detail = html(path)
+  detail.check(
+    p.year,
+    p.title,
+    p.summary,
+    p.problem,
+    p.interview,
+    p.steps,
+    p.decisions,
+    p.technologies,
+    p.results,
+    p.next,
+    p.live,
+    p.github,
+  )
+  for (const c of p.code) detail.check(c.caption, c.filename, c.code)
+}
+for (const p of load('academicProjects'))
+  work.check(p.title, p.summary, p.technologies, p.institution, p.period, p.github)
+for (const j of load('experience')) {
+  home.check(j.company, j.role)
+  work.check(j.company, j.role, j.period, j.location, j.technologies, j.summary, j.bullets)
+}
+for (const d of load('education')) {
+  home.check(d.institution, d.period)
+  work.check(d.institution, d.degree, d.location, d.major, d.period, d.focus, d.coursework)
+}
+console.log(checks + ' values and the exact About text verified across eight exported documents.')

@@ -14,7 +14,7 @@ const stats = (times) => {
 const base = process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://127.0.0.1:3000'
 for (const [width, height] of [
   [390, 844],
-  [320, 568],
+  [360, 640],
   [1440, 900],
 ]) {
   const mobile = width < 500
@@ -31,11 +31,11 @@ for (const [width, height] of [
     }).observe({ type: 'layout-shift', buffered: true })
   })
   await page.goto(base)
-  await page.waitForSelector('canvas[data-ready]')
+  await page.waitForSelector('main[data-ready]')
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(750)
   console.log(width, await page.evaluate(() => window.vitals))
-  for (const test of ['idle', 'maps']) {
+  for (const test of ['idle', 'scroll']) {
     // Rendering task duration (including layout and paint) and rAF
     // intervals answer different questions. Collect the former separately
     // so the tracing overhead never affects the normal pacing benchmark.
@@ -56,36 +56,22 @@ for (const [width, height] of [
       await session.send('Tracing.start', { categories: 'toplevel,devtools.timeline' })
     }
     const times = await page.evaluate(
-      async ({ test, mobile }) => {
+      async ({ test }) => {
         const samples = []
         const frame = () => new Promise(requestAnimationFrame)
-        const canvas = document.querySelector('canvas')
-        canvas.scrollIntoView({ block: 'center' })
-        await new Promise((resolve) => setTimeout(resolve, 500))
-        const r = canvas.getBoundingClientRect()
+        const distance = document.querySelector('#contact').offsetTop
+        scrollTo(0, 0)
+        await new Promise((resolve) => setTimeout(resolve, 400))
         let last = await frame()
-        for (let i = 0; i < 240; i++) {
-          if (test === 'maps') {
-            canvas.dispatchEvent(
-              new PointerEvent(i === 0 ? 'pointerdown' : 'pointermove', {
-                bubbles: true,
-                pointerType: mobile ? 'touch' : 'mouse',
-                isPrimary: true,
-                buttons: 1,
-                clientX: r.x + r.width * (0.5 + 0.49 * Math.sin(i * 0.087)),
-                clientY: r.y + r.height * (0.5 + 0.44 * Math.sin(i * 0.113)),
-              }),
-            )
-          }
+        for (let i = 0; i < 360; i++) {
+          if (test === 'scroll') scrollTo(0, distance * (1 - Math.abs((i + 1) / 180 - 1)))
           const now = await frame()
           samples.push(now - last)
           last = now
         }
-        if (test === 'maps')
-          canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true }))
         return samples
       },
-      { test, mobile },
+      { test },
     )
     if (trace) {
       const complete = new Promise((resolve) => session.once('Tracing.tracingComplete', resolve))

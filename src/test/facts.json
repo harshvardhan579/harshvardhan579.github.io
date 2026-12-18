@@ -1,0 +1,336 @@
+{
+  "projects": [
+    {
+      "slug": "apiloom",
+      "title": "APILoom",
+      "year": 2026,
+      "technologies": [
+        "FastAPI",
+        "Next.js 16",
+        "PostgreSQL 16",
+        "Docker",
+        "Pydantic v2",
+        "OpenAI API",
+        "HTTPX",
+        "Alembic"
+      ],
+      "github": "https://github.com/harshvardhan579/apiloom",
+      "live": ""
+    },
+    {
+      "slug": "civicpulse",
+      "title": "CivicPulse",
+      "year": 2026,
+      "technologies": [
+        "Python",
+        "FastAPI",
+        "React 19",
+        "TypeScript",
+        "PostgreSQL 18",
+        "LangChain",
+        "RoBERTa",
+        "Railway"
+      ],
+      "github": "https://github.com/harshvardhan579/civicpulse",
+      "live": "https://frontend-production-d0ad.up.railway.app"
+    },
+    {
+      "slug": "arcade-game",
+      "title": "Pocket Arcade",
+      "year": 2026,
+      "technologies": [
+        "TypeScript",
+        "Phaser 3",
+        "React",
+        "HTML5 Canvas",
+        "Web Audio API",
+        "Vite",
+        "Vercel"
+      ],
+      "github": "https://github.com/harshvardhan579/arcade-game",
+      "live": "https://arcade-game-five.vercel.app/"
+    },
+    {
+      "slug": "news-verify",
+      "title": "NewsVerify",
+      "year": 2026,
+      "technologies": [
+        "Python",
+        "LangChain",
+        "GPT-4o",
+        "PaddleOCR",
+        "SerpApi",
+        "Streamlit"
+      ],
+      "github": "https://github.com/harshvardhan579/news_verify",
+      "live": ""
+    },
+    {
+      "slug": "form-eval-app",
+      "title": "AI Form Evaluator",
+      "year": 2026,
+      "technologies": [
+        "Python",
+        "OpenCV",
+        "MediaPipe",
+        "FastAPI",
+        "WebSockets",
+        "React",
+        "Vercel"
+      ],
+      "github": "https://github.com/harshvardhan579/form_eval_app",
+      "live": "https://form-eval-app.vercel.app"
+    },
+    {
+      "slug": "hybrid-ml-scheduler",
+      "title": "Hybrid ML Scheduler",
+      "year": 2025,
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "FastAPI",
+        "Redis",
+        "WebSockets",
+        "NumPy",
+        "Docker"
+      ],
+      "github": "https://github.com/harshvardhan579/hybrid-ml-scheduler",
+      "live": ""
+    }
+  ],
+  "earlier": [
+    {
+      "slug": "image-similarity-convnext-arcface",
+      "title": "Image Similarity Learning with ConvNeXt and ArcFace",
+      "year": 2025,
+      "period": "Mar 2025 to Apr 2025",
+      "institution": "Rochester Institute of Technology",
+      "technologies": [
+        "PyTorch",
+        "Torchvision",
+        "ConvNeXt",
+        "ArcFace",
+        "Hugging Face Datasets",
+        "Python"
+      ],
+      "github": "https://github.com/harshvardhan579/ml-text-vision-projects"
+    },
+    {
+      "slug": "bert-yelp-review-curriculum",
+      "title": "BERT-based Yelp Review Rating Prediction with Curriculum Learning",
+      "year": 2025,
+      "period": "Feb 2025 to Mar 2025",
+      "institution": "Rochester Institute of Technology",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "Hugging Face Transformers",
+        "Pandas",
+        "scikit-learn",
+        "TextStat"
+      ],
+      "github": "https://github.com/harshvardhan579/ml-text-vision-projects"
+    },
+    {
+      "slug": "spam-classification-naive-bayes",
+      "title": "Spam Classification Using Bag-of-Words and Naïve Bayes",
+      "year": 2025,
+      "period": "Jan 2025 to Feb 2025",
+      "institution": "Rochester Institute of Technology",
+      "technologies": [
+        "Python",
+        "NumPy",
+        "Pandas",
+        "scikit-learn"
+      ],
+      "github": "https://github.com/harshvardhan579/ml-text-vision-projects"
+    },
+    {
+      "slug": "database-system-development",
+      "title": "Database System Development",
+      "year": 2024,
+      "period": "Jan 2024 to Apr 2024",
+      "institution": "Penn State University",
+      "technologies": [
+        "PostgreSQL",
+        "Python",
+        "psycopg2",
+        "pytest",
+        "SQL"
+      ]
+    },
+    {
+      "slug": "advanced-data-analytics-suite",
+      "title": "Advanced Data Analytics and Predictive Modeling Suite",
+      "year": 2023,
+      "period": "Jan 2023 to May 2023",
+      "institution": "Penn State University",
+      "technologies": [
+        "Python",
+        "Pandas",
+        "scikit-learn",
+        "Jupyter",
+        "NumPy"
+      ]
+    },
+    {
+      "slug": "custom-os-simulation",
+      "title": "Custom Operating Systems Simulation and Optimization",
+      "year": 2022,
+      "period": "Aug 2022 to Dec 2022",
+      "institution": "Penn State University",
+      "technologies": [
+        "C",
+        "Linux",
+        "POSIX Threads",
+        "Systems Programming",
+        "GDB"
+      ]
+    },
+    {
+      "slug": "comprehensive-blockchain-infrastructure",
+      "title": "Comprehensive Blockchain Infrastructure Development",
+      "year": 2022,
+      "period": "Jan 2022 to May 2022",
+      "institution": "Penn State University",
+      "technologies": [
+        "Node.js",
+        "Express",
+        "React",
+        "Solidity",
+        "Ethereum",
+        "JavaScript"
+      ]
+    },
+    {
+      "slug": "x86-file-system",
+      "title": "File System on x86 Architecture",
+      "year": 2022,
+      "period": "Jan 2022 to May 2022",
+      "institution": "Penn State University",
+      "technologies": [
+        "C",
+        "Linux",
+        "Unix Sockets",
+        "Systems Programming"
+      ]
+    },
+    {
+      "slug": "pipelined-mips-processor",
+      "title": "Pipelined Processor with Branch Prediction and Caching",
+      "year": 2021,
+      "period": "Aug 2021 to Dec 2021",
+      "institution": "Penn State University",
+      "technologies": [
+        "Verilog",
+        "MIPS Assembly",
+        "Xilinx Vivado",
+        "Digital Logic"
+      ]
+    },
+    {
+      "slug": "room-scheduler-java",
+      "title": "Room Scheduler",
+      "year": 2021,
+      "period": "Jun 2021 to Aug 2021",
+      "institution": "Penn State University",
+      "technologies": [
+        "Java",
+        "Apache Derby",
+        "SQL",
+        "Swing / AWT",
+        "JDBC"
+      ],
+      "github": "https://github.com/harshvardhan579/RoomSchedulerJava"
+    },
+    {
+      "slug": "access-wheel-app",
+      "title": "Access Wheel",
+      "year": 2021,
+      "period": "May 2021 to Jun 2021",
+      "technologies": [
+        "React",
+        "Node.js",
+        "CockroachDB",
+        "Google Places API",
+        "Mapbox"
+      ]
+    },
+    {
+      "slug": "healthcare-transparency-pricing",
+      "title": "Healthcare Transparency and Pricing Web Platform",
+      "year": 2020,
+      "period": "Aug 2020 to Dec 2020",
+      "technologies": [
+        "JavaScript",
+        "HTML5",
+        "CSS3",
+        "Firebase",
+        "Google Maps API"
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "role": "Gen AI & ML Engineering Intern",
+      "company": "Big Vision",
+      "period": "May 2023 to Jul 2023",
+      "location": "Remote – San Diego, CA",
+      "technologies": [
+        "React",
+        "TypeScript",
+        "FastAPI",
+        "Python",
+        "PaddleOCR",
+        "GPT Integration",
+        "Docker Compose",
+        "Pytest",
+        "Jest"
+      ]
+    },
+    {
+      "role": "Learning Assistant",
+      "company": "Penn State University",
+      "period": "Aug 2022 to May 2023",
+      "location": "University Park, PA",
+      "technologies": [
+        "C",
+        "Assembly",
+        "Digital Logic",
+        "Python",
+        "Bash",
+        "GDB"
+      ]
+    }
+  ],
+  "schools": [
+    {
+      "institution": "Rochester Institute of Technology",
+      "degree": "Master of Science",
+      "period": "2024 to 2026",
+      "major": "Computer Science",
+      "location": "Rochester, NY",
+      "coursework": [
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Distributed Systems",
+        "Advanced Algorithms",
+        "Computer Vision"
+      ]
+    },
+    {
+      "institution": "Penn State University",
+      "degree": "Bachelor of Science",
+      "period": "2020 to 2024",
+      "major": "Computer Science",
+      "location": "University Park, PA",
+      "coursework": [
+        "Operating Systems",
+        "Data Structures & Algorithms",
+        "Systems Programming",
+        "Database Management Systems",
+        "Computer Architecture"
+      ]
+    }
+  ]
+}

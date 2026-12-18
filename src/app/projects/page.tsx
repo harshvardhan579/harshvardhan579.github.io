@@ -3,7 +3,7 @@ import { projectsData } from '@/data/projects'
 import { contactData } from '@/data/contact'
 
 export const metadata = {
-  title: 'Work — ' + contactData.name,
+  title: 'Work | ' + contactData.name,
   description:
     projectsData.map((p) => p.title).join(', ') + ' and earlier work by ' + contactData.name + '.',
 }

@@ -46,14 +46,15 @@ def main():
     maps = torch.stack([rows[:, :, ids].sum(dim=2) for ids in groups], dim=2).numpy()
     assert maps.shape == (144, len(words), len(words))
     labels = [word.group() for word in words]
-    query = labels.index('them')
-    head = int(maps[:, query, labels.index('products')].argmax())
+    query = labels.index('it')
+    head = int(maps[:, query, labels.index('AI')].argmax())
     data = maps.astype('<f4').tobytes()
     (ROOT / 'public/attention.f32').write_bytes(data)
     metadata = dict(model=MODEL, revision=REVISION, sentence=sentence, query=query, head=head,
                     sha256=hashlib.sha256(data).hexdigest(), row=maps[head, query].tolist())
     (ROOT / 'src/lib/attention.json').write_text(json.dumps(metadata, indent=2) + '\n')
     print(metadata)
+    print(head // 12 + 1, head % 12 + 1, labels[int(maps[head, query].argmax())])
 
 
 if __name__ == '__main__':

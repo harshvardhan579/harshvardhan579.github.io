@@ -1,363 +1,154 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Page, type Locator } from '@playwright/test'
 import { projectsData } from '../src/data/projects'
 
-async function ready(page: Page, url = '/') {
-  await page.goto(url)
-  await page.locator('main[data-ready]').waitFor()
-  await page.evaluate(() => document.fonts.ready)
+const press = (page: Page, el: Locator) => (page.viewportSize()!.width < 500 ? el.tap() : el.click())
+async function scene(page: Page, i: number) {
+  const s = page.locator('[data-scene="' + i + '"]')
+  await s.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await expect(s.locator('.frame')).toHaveAttribute('data-active', '')
+  return s
 }
-const press = (line: Locator, touch?: boolean) => (touch ? line.tap() : line.click())
-const settled = async (page: Page, name: string) => {
-  await expect(page.locator('.page')).toHaveCount(1)
-  await expect(page.locator('.page')).toHaveAttribute('data-page', name)
-}
-const width = async (loc: Locator) => (await loc.boundingBox())!.width
-
-test('essentials, native links and optional sound', async ({ page, hasTouch, request }) => {
-  await ready(page)
-  await expect(page.getByRole('heading', { name: 'Harshvardhan Singh' })).toBeInViewport()
-  const resume = page.getByRole('link', { name: 'Résumé' })
-  await expect(resume).toBeInViewport()
-  await expect(page.locator('header a[href^=mailto]')).toBeInViewport()
-  const response = await request.get((await resume.getAttribute('href'))!)
-  expect(response.headers()['content-type']).toBe('application/pdf')
-  await expect(page.locator('#work a[data-project]')).toHaveCount(6)
-  const toggle = page.getByRole('button', { name: 'Sound' })
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await press(toggle, hasTouch)
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  await press(toggle, hasTouch)
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-})
-
-test('opens in place, reverses and preserves keyboard focus', async ({ page }) => {
-  await ready(page)
-  await page.locator('#big-vision').scrollIntoViewIfNeeded()
-  const job = page.locator('#big-vision button')
-  await expect(job).toBeInViewport()
-  await job.focus()
-  await expect(job).toBeFocused()
-  await expect(job).toHaveAttribute('data-hot', '')
-  const y = (await job.boundingBox())!.y
-  await job.press('Enter')
-  await expect(job).toHaveAttribute('aria-expanded', 'true')
-  expect((await job.boundingBox())!.y).toBeCloseTo(y, 0)
-  await job.press('Enter')
-  await expect(page.locator('#big-vision-body')).toHaveAttribute('hidden', 'until-found')
-  await job.press('Space')
-  await expect(page.locator('#big-vision-body')).toBeVisible()
-  await expect(job).toBeFocused()
-})
-
-test('real project URL, mid-open reversal, exact scroll and forward', async ({ page, hasTouch }) => {
-  await ready(page)
-  await page.locator('#civicpulse').evaluate((e) => e.scrollIntoView())
-  const scroll = await page.evaluate(() => scrollY)
-  const title = page.locator('#civicpulse [data-project]')
-  await page.evaluate(() => {
-    document.documentElement.dataset.same = 'yes'
+test('the night is playable, remembers lights and closes with my actions', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/')
+  await page.waitForSelector('main[data-ready]')
+  await expect(page.locator('canvas')).toHaveCount(1)
+  const sound = page.locator('.sound')
+  await expect(sound).toHaveText('Sound is off')
+  await press(page, sound)
+  await expect(sound).toHaveText('Sound is on')
+  const top = await scene(page, 0)
+  const hit = top.locator('.hit')
+  await hit.focus()
+  await page.keyboard.press('Home')
+  await hit.evaluate((el) => {
+    for (let i = 1; i < 144; i++) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
   })
-  await press(title, hasTouch)
-  await expect(page).toHaveURL(/\/projects\/civicpulse\/$/)
-  await page.goBack()
-  await settled(page, 'home')
-  expect(await page.evaluate(() => scrollY)).toBe(scroll)
-  await expect(page.locator('html')).toHaveAttribute('data-same', 'yes')
-  await page.goForward()
-  await settled(page, 'civicpulse')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('CivicPulse')
-  await press(page.locator('.heading'), hasTouch)
-  await settled(page, 'home')
-  expect(await page.evaluate(() => scrollY)).toBe(scroll)
-})
-
-test('filter covers both groups, with no empty copy', async ({ page, hasTouch }) => {
-  await ready(page, '/projects/')
-  const choose = (name: string) => press(page.getByRole('button', { name, exact: true }), hasTouch)
-  await choose('Hardware')
-  await expect(page.locator('.row:visible,.work-item:visible')).toHaveCount(1)
-  await expect(page.locator('.row:visible,.work-item:visible')).toContainText('Pipelined Processor')
-  await choose('Data')
-  await expect(page.locator('#database-system-development')).toBeVisible()
-  await choose('AI / ML')
-  await expect(page.locator('#apiloom')).toBeVisible()
-  await expect(page.locator('#comprehensive-blockchain-infrastructure')).not.toBeVisible()
-  await choose('All')
-  await expect(page.locator('.row:visible,.work-item:visible')).toHaveCount(18)
-})
-
-test('old anchors and query strings reach content', async ({ page }) => {
-  for (const [url, selector] of [
-    ['/#work', '#work'],
-    ['/#contact', '#contact'],
-    ['/?tab=profile', '#about'],
-    ['/?section=skills', '#skills'],
-    ['/?tab=education', '#masters'],
-    ['/projects/#academic', '#academic'],
-    ['/projects/apiloom/?tab=architecture', '#architecture'],
-    ['/projects/apiloom/?section=results', '#results'],
-  ]) {
-    await ready(page, url)
-    await expect(page.locator(selector)).toBeInViewport()
+  await expect(top.locator('.prompt')).toContainText('Full house')
+  await page.reload()
+  await expect(top.locator('.prompt')).toContainText('Every light is still on')
+  await hit.press('Space')
+  await hit.press('ArrowRight')
+  await expect(top.locator('.prompt')).toContainText('1 of 144')
+  const rows = await scene(page, 1)
+  await press(page, rows.locator('[data-row="1"]'))
+  await expect(rows.locator('[data-row="1"]')).toHaveAttribute('aria-pressed', 'true')
+  const attention = await scene(page, 2)
+  await expect(attention.locator('.prompt')).toContainText('“it” to “AI”')
+  await press(page, attention.locator('[data-word="4"]'))
+  await expect(attention.locator('[data-word="4"]')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('ArrowRight')
+  await attention.locator('.hit').press('End')
+  await expect(attention.locator('.prompt')).toContainText('Layer 12, head 12')
+  const gate = await scene(page, 3)
+  await press(page, gate.locator('.action'))
+  await expect(gate.locator('.prompt')).toContainText('131 still waiting')
+  await gate.locator('.action').evaluate((el) => {
+    for (let i = 0; i < 131; i++) (el as HTMLElement).click()
+  })
+  await expect(gate.locator('.action')).toHaveText('Start again')
+  const sweep = await scene(page, 4)
+  await sweep.locator('.hit').press('End')
+  await expect(sweep.locator('.prompt')).toContainText('All 7')
+  const arcade = await scene(page, 5)
+  await arcade.locator('.hit').press('ArrowRight')
+  await expect(arcade.locator('.prompt')).toContainText('out.')
+  const bridge = await scene(page, 6)
+  for (let i = 0; i < 3; i++) await press(page, bridge.locator('.action'))
+  await expect(bridge.locator('.prompt')).toContainText('Not enough')
+  await press(page, bridge.locator('.action'))
+  await expect(bridge.locator('.prompt')).toContainText('three')
+  const form = await scene(page, 7)
+  await form.locator('.hit').press('End')
+  await expect(form.locator('.prompt')).toContainText('stand')
+  await form.locator('.hit').press('Home')
+  await expect(form.locator('.prompt')).toContainText('1 rep')
+  const schedule = await scene(page, 8)
+  await press(page, schedule.locator('.action'))
+  await expect(schedule.locator('.finish')).toHaveText('17')
+  await press(page, schedule.locator('.action'))
+  await expect(schedule.locator('.finish')).toHaveText('23')
+  await scene(page, 9)
+  const about = await scene(page, 10)
+  for (const b of await about.locator('button').all()) {
+    await press(page, b)
+    await expect(b).toHaveAttribute('aria-pressed', 'true')
   }
+  const morning = await scene(page, 11)
+  await expect(page.locator('time')).toHaveText('7:12 am')
+  await expect(morning.locator('.prompt')).toContainText(
+    'switched on 1 window, approved 132 requests, caught 7 fake numbers',
+  )
+  await expect(morning.locator('.prompt')).toContainText('did 1 squat')
+  expect(errors).toEqual([])
 })
-
-test('peak widths stay inside the viewport after rotation', async ({ page, viewport }) => {
-  await ready(page)
-  await page.locator('#academic > button').click()
-  await page.waitForTimeout(450)
-  for (const size of [viewport!, { width: viewport!.height, height: viewport!.width }]) {
-    await page.setViewportSize(size)
-    const target = page.locator('#bert-yelp-review-curriculum button')
-    await target.focus()
-    await target.press('Enter')
-    await page.waitForTimeout(450)
-    const overflows = await page
-      .locator('.title,.name,.hint,.year')
-      .evaluateAll((nodes) =>
-        nodes
-          .filter(
-            (node) =>
-              node.getBoundingClientRect().right > innerWidth || node.getBoundingClientRect().left < 0,
-          )
-          .map((n) => n.textContent),
-      )
-    expect(overflows).toEqual([])
-  }
-})
-
-test('run follows focus or pointer, and reduced motion is immediate', async ({ page, hasTouch }) => {
-  await ready(page)
-  const first = page.locator('#big-vision .title')
-  await first.scrollIntoViewIfNeeded()
-  const rest = await width(first)
-  if (hasTouch)
-    await page.evaluate(() => {
-      document.querySelector('#big-vision button')!.dispatchEvent(new KeyboardEvent('keydown'))
-      ;(document.querySelector('#big-vision button') as HTMLElement).focus()
-    })
-  else await first.hover()
-  await expect.poll(() => width(first)).toBeGreaterThan(rest * 1.25)
+test('reduced motion, page handoff and history keep a single canvas', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect.poll(() => first.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('710')
-  await expect
-    .poll(() => first.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a))
-    .toBeCloseTo(20 / 27, 4)
-  const line = page.locator('#masters button')
-  await press(line, hasTouch)
-  await expect(page.locator('#masters-body')).toHaveCSS('height', /[1-9]\d*.*px/)
-  await expect(page.locator('#masters-body')).toHaveAttribute('style', /height: auto/)
-})
-
-test('all six static entries lead to the next, including wraparound', async ({ page, hasTouch }) => {
-  for (const [i, p] of projectsData.entries()) {
-    await ready(page, '/projects/' + p.slug + '/')
-    const next = projectsData[(i + 1) % projectsData.length]
-    await expect(page.locator('h1')).toHaveText(p.title)
-    await expect(page.locator('.next a')).toHaveAttribute('href', '/projects/' + next.slug + '/')
-    expect((await page.locator('.heading').boundingBox())!.width).toBeLessThan(
-      page.viewportSize()!.width,
+  await page.goto('/#work')
+  const gate = await scene(page, 3)
+  await press(page, gate.locator('.action'))
+  const canvas = await page.locator('canvas').elementHandle()
+  const y = await page.evaluate(() => scrollY)
+  await press(page, gate.locator('[data-case]'))
+  await expect(page).toHaveURL(/projects\/apiloom\/$/)
+  await expect(page.locator('article .prompt')).toContainText('131')
+  expect(await canvas!.evaluate((c) => c === document.querySelector('canvas'))).toBeTruthy()
+  await page.goBack()
+  await expect(page.locator('main')).toHaveAttribute('data-page', 'home')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y)
+  await expect(gate.locator('.prompt')).toContainText('131')
+  for (let i = 0; i < 12; i++) {
+    const s = await scene(page, i)
+    const inside = await s.locator('.copy').evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return (
+        r.top >= document.querySelector('nav')!.getBoundingClientRect().bottom - 1 &&
+        r.bottom <= innerHeight + 1 &&
+        document.documentElement.scrollWidth <= innerWidth
+      )
+    })
+    expect(inside, 'scene ' + i).toBe(true)
+    const controls = await s.locator('a:visible, button:visible, [tabindex="0"]:visible').evaluateAll(
+      (nodes) => nodes.filter((node) => (node as HTMLElement).tabIndex >= 0).length,
     )
-  }
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
-  if (!hasTouch) await page.mouse.wheel(0, 1200)
-  else await page.evaluate(() => scrollBy(0, 1200))
-  await expect(page).toHaveURL(/hybrid-ml-scheduler\/$/)
-  await press(page.locator('.next a'), hasTouch)
-  await settled(page, 'apiloom')
-})
-
-test('the next project requires a fresh pull, with an early release to cancel', async ({
-  page,
-  hasTouch,
-  browserName,
-}) => {
-  await ready(page, '/projects/apiloom/')
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
-  const next = page.locator('.next a')
-  const rect = (await next.boundingBox())!
-  const x = rect.x + 60,
-    y = rect.y + rect.height / 2
-  const session =
-    hasTouch && browserName === 'chromium' ? await page.context().newCDPSession(page) : null
-  async function drag(distance: number) {
-    if (session) {
-      const point = (y: number) => [{ x, y }]
-      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(y) })
-      for (let i = 1; i <= 6; i++)
-        await session.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: point(y - (distance * i) / 6),
-        })
-      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    } else if (hasTouch) {
-      // Playwright WebKit supports taps only. Exercise its DOM touch handlers.
-      await next.evaluate((node, distance) => {
-        for (const type of ['touchstart', 'touchmove', 'touchend']) {
-          const e = new Event(type, { bubbles: true, cancelable: true })
-          Object.defineProperty(e, 'touches', {
-            value:
-              type === 'touchend'
-                ? []
-                : [{ clientX: 80, clientY: innerHeight - 60 - (type === 'touchmove' ? distance : 0) }],
-          })
-          node.dispatchEvent(e)
-        }
-      }, distance)
-    } else {
-      await page.mouse.move(x, y)
-      await page.mouse.down()
-      await page.mouse.move(x, y - distance, { steps: 6 })
-      await page.mouse.up()
+    expect(controls).toBeLessThanOrEqual(6)
+    if (i === 9) {
+      await s.locator('.skills span').first().press('ArrowRight')
+      await expect(s.locator('.skills span').nth(1)).toBeFocused()
     }
   }
-  await drag(44)
-  await page.waitForTimeout(500)
-  await settled(page, 'apiloom')
-  await drag(123)
-  await settled(page, 'civicpulse')
 })
-
-test('without JavaScript, details and ordinary links remain usable', async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ javaScriptEnabled: false, baseURL })
-  await page.goto('/')
-  await expect(page.getByText(/Mentored 100/)).toBeVisible()
-  await page.locator('#apiloom [data-project]').click()
-  await expect(page.getByText('Acyclic Plan Schema')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Source' })).toBeVisible()
-  await page.close()
-})
-
-test('name pressure and find-in-page disclosure', async ({ page }) => {
-  await ready(page)
-  const letter = page.locator('.name span span').nth(5)
-  const weight = await letter.evaluate((el) => +getComputedStyle(el).fontWeight)
-  const name = (await letter.boundingBox())!
-  await page.mouse.move(name.x + name.width / 2, name.y + name.height / 2)
-  await expect
-    .poll(() => letter.evaluate((el) => +getComputedStyle(el).fontWeight))
-    .toBeGreaterThan(weight + 120)
-  await page.mouse.move(2, 1)
-  await expect.poll(() => letter.evaluate((el) => +getComputedStyle(el).fontWeight)).toBe(weight)
-  const panel = page.locator('#masters-body')
-  await panel.dispatchEvent('beforematch')
-  await expect(panel).toBeVisible()
-  await expect(page.locator('#masters button')).toHaveAttribute('aria-expanded', 'true')
-})
-
-test('a caught project tracks a drag and can be released back to work', async ({
-  page,
-  hasTouch,
-  browserName,
-}) => {
-  await ready(page)
-  await page.locator('#apiloom').evaluate((e) => e.scrollIntoView())
-  const scroll = await page.evaluate(() => scrollY)
-  await press(page.locator('#apiloom [data-project]'), hasTouch)
-  await settled(page, 'apiloom')
-  const title = page.locator('.heading span')
-  const box = (await title.boundingBox())!
-  const x = box.x + box.width / 2,
-    y = box.y + box.height / 2
-  const session =
-    hasTouch && browserName === 'chromium' ? await page.context().newCDPSession(page) : null
-  if (session) {
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x, y: y + 24 }],
-    })
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x, y: y + 52 }],
-    })
-  } else {
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x, y + 52, { steps: 4 })
+test('old section links, filters and static project pages', async ({ page }) => {
+  await page.goto('/?section=education')
+  await expect(page.locator('main')).toHaveAttribute('data-current', '1')
+  await page.goto('/#academic')
+  await expect(page.locator('#academic details')).toHaveCount(12)
+  await press(page, page.getByRole('button', { name: 'Hardware' }))
+  await expect(page.locator('.work-link')).toHaveCount(0)
+  await press(page, page.getByRole('button', { name: 'All', exact: true }))
+  await expect(page.locator('.work-link')).toHaveCount(6)
+  for (const p of projectsData) {
+    await page.goto('/projects/' + p.slug + '/?tab=results')
+    await expect(page.locator('#results')).toHaveAttribute('open', '')
+    await expect(page.locator('h1')).toHaveText(p.title)
+    await expect(page.locator('#problem')).toContainText(p.problem)
+    await expect(page.locator('#interview')).toContainText(p.interview)
   }
-  const moved = (await title.boundingBox())!
-  expect(moved.y + moved.height / 2 - y).toBeCloseTo(52, 0)
-  if (session) {
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x, y: y + 140 }],
-    })
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  } else {
-    await page.mouse.move(x, y + 140)
-    await page.mouse.up()
-  }
-  await settled(page, 'home')
-  expect(await page.evaluate(() => scrollY)).toBe(scroll)
 })
-
-test('all words and maps are reachable, without shifting the timeline', async ({ page, hasTouch }) => {
-  await ready(page)
-  const canvas = page.locator('canvas[data-ready]')
-  await canvas.waitFor()
-  const timeline = page.locator('.timeline')
-  const top = () => timeline.evaluate((el) => el.getBoundingClientRect().top + scrollY)
-  const initial = await top()
-  await canvas.press('Home')
-  await expect(canvas).toHaveAttribute('aria-valuenow', '1')
-  await canvas.press('End')
-  await expect(canvas).toHaveAttribute('aria-valuenow', '144')
-  await canvas.press('ArrowLeft')
-  await expect(canvas).toHaveAttribute('aria-valuenow', '143')
-  const words = page.locator('[data-word]')
-  await expect(words).toHaveCount(24)
-  await words.nth(18).press('ArrowRight')
-  await expect(words.nth(19)).toBeFocused()
-  await press(words.nth(4), hasTouch)
-  await expect(words.nth(4)).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.caption')).toContainText('computer-vision')
-  expect(await top()).toBeCloseTo(initial, 0)
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
-  await press(canvas, hasTouch)
-  await expect(page.locator('.caption')).toContainText('FacebookAI/roberta-base')
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
-    page.viewportSize()!.width,
+test('script-free reading and résumé', async ({ browser, baseURL, page }) => {
+  const reader = await browser.newPage({
+    baseURL,
+    viewport: page.viewportSize(),
+    javaScriptEnabled: false,
+  })
+  await reader.goto('/')
+  await expect(reader.locator('#about h2')).toBeVisible()
+  await expect(reader.locator('[data-case]')).toHaveCount(6)
+  await expect(reader.locator('.prompt.requires-js').first()).toBeHidden()
+  const resume = await reader.request.get(
+    (await reader.locator('#top .go').getAttribute('href')) as string,
   )
-})
-test('examples respond and preserve state through a project turn', async ({ page, hasTouch }) => {
-  await ready(page)
-  const tap = async (selector: string) => press(page.locator(selector), hasTouch)
-  await tap('#apiloom .go')
-  await tap('#apiloom .go')
-  await expect(page.locator('#apiloom .mini')).toContainText('UNKNOWN_OUTCOME')
-  await tap('#civicpulse .invalid')
-  await expect(page.locator('#civicpulse')).toContainText('All three match')
-  await tap('#civicpulse [data-case]')
-  await settled(page, 'civicpulse')
-  await expect(page.locator('.showcase')).toContainText('All three match')
-  await expect(page.locator('.reading')).toContainText('3 of 3')
-  await page.locator('.number').first().press('ArrowRight')
-  await expect(page.locator('.reading')).toContainText('2 of 3')
-  await page.locator('.number').first().press('ArrowLeft')
-  await page.goBack()
-  await settled(page, 'home')
-  await expect(page.locator('#civicpulse')).toContainText('All three match')
-  await tap('.game-control')
-  await expect(page.locator('.game-control')).toContainText('Pause')
-  await tap('.game-control')
-  await tap('.graph button:last-child')
-  await expect(page.locator('.evidence .bad').first()).toContainText('Cost')
-  await tap('.hip')
-  await expect(page.locator('.form')).toContainText('Now lift')
-  await tap('.hip')
-  await expect(page.locator('.reps strong')).toHaveText('1')
-  await tap('.actions button:nth-child(3)')
-  await expect(page.locator('.scheduler')).toContainText('Optimal across 256')
-})
-test('skills name the work and deep sections alone are collapsed', async ({ page, hasTouch }) => {
-  await ready(page)
-  await press(page.getByRole('button', { name: 'PyTorch', exact: true }), hasTouch)
-  await expect(page.locator('#ai-ml .usage')).toContainText('Hybrid ML Scheduler')
-  await ready(page, '/projects/apiloom/')
-  for (const selector of ['#results', '#details', '#architecture figure', '#tools', '#improvements'])
-    await expect(page.locator(selector)).toBeVisible()
-  await expect(page.locator('#decisions-body')).not.toBeVisible()
-  await page.locator('#decisions button').press('Enter')
-  await expect(page.locator('#decisions-body')).toBeVisible()
+  expect(resume.headers()['content-type']).toBe('application/pdf')
+  await reader.close()
 })

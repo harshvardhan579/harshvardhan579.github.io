@@ -4,21 +4,21 @@ import { contactData as person } from '@/data/contact'
 import { profile } from '@/data/profile'
 import './globals.css'
 
-const recursive = localFont({
-  src: './fonts/Recursive.woff2',
-  weight: '300 800',
+const mona = localFont({
+  src: './fonts/MonaSans.woff2',
+  weight: '200 900',
   display: 'swap',
 })
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://harshvardhan579.github.io'),
-  title: person.name + ' — ' + person.role,
+  title: person.name + ' | ' + person.role,
   description: profile.intro,
   authors: [{ name: person.name }],
   twitter: { card: 'summary_large_image' },
 }
 
-export const viewport: Viewport = { viewportFit: 'cover', colorScheme: 'light dark' }
+export const viewport: Viewport = { viewportFit: 'cover', colorScheme: 'dark' }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const personData = {
@@ -29,7 +29,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     sameAs: [person.github, person.linkedin],
   }
   return (
-    <html lang="en" className={recursive.className}>
+    <html lang="en" className={mona.className}>
       <body>
         <script
           type="application/ld+json"
@@ -38,7 +38,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <noscript>
           <style>
             {
-              '.panel{height:auto!important}.enhanced{display:none!important}.maps{background:center/contain no-repeat url(/attention-light.png);aspect-ratio:1} @media(prefers-color-scheme:dark){.maps{background-image:url(/attention-dark.png)}}'
+              '.requires-js,canvas,.visual-labels{display:none!important}.scene .frame{height:auto!important;min-height:0!important;padding-block:54px!important}.scene{height:auto!important;min-height:0!important}.scene .copy{margin:0!important}.topbar{position:relative!important}'
             }
           </style>
         </noscript>

@@ -14,8 +14,10 @@ export default defineConfig({
   projects: (['chromium', 'webkit'] as const).flatMap((browserName) =>
     [
       [1440, 900],
+      [1024, 768],
       [390, 844],
-      [320, 568],
+      [375, 667],
+      [360, 640],
     ].map(([width, height]) => ({
       name: browserName + '-' + width,
       use: { browserName, viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 },

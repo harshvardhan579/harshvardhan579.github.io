@@ -1,52 +1,30 @@
-// Render the same local font, computed map and colours as the exported site.
+// Generate a static share image and a crop of four windows from the actual opening frame.
 import { chromium } from 'playwright'
 import { writeFileSync } from 'node:fs'
-import data from '../src/lib/attention.json' with { type: 'json' }
-
 const browser = await chromium.launch()
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: 'light' })
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } })
   await page.goto(process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://127.0.0.1:3000')
-  await page.waitForSelector('.maps[data-ready]')
+  await page.waitForSelector('main[data-ready]')
   await page.evaluate(() => document.fonts.ready)
   await page.addStyleTag({
     content:
-      '.page{padding-top:80px}section,footer,.personal{display:none}.caption{font-size:17px;max-width:48ch;margin-top:26px}.hero{align-items:center;gap:42px}.role{margin-bottom:32px}',
+      '.topbar>*:not(.name),.links,.prompt{display:none}.name{font-size:24px}.topbar{padding:60px 7vw}.copy p{font-size:23px}.by{font-size:18px!important}.hi{font-size:66px}#top .frame{padding-top:6svh}',
   })
-  await page.evaluate(() => {
-    document.querySelector('.caption').textContent = '144 attention maps · FacebookAI/roberta-base'
-  })
+  await page.waitForTimeout(400)
   await page.screenshot({ path: 'src/app/opengraph-image.png' })
-  const icon = await page.evaluate((head) => {
-    const canvas = document.querySelector('canvas')
-    // Crop the selected square from the initial 12 by 12 lens.
-    function span(index, length) {
-      const widths = Array.from(
-        { length: 12 },
-        (_, i) => 1 + 0.55 * 1.9 * Math.exp(-((i - index) ** 2) / 2.2),
-      )
-      const x = (index + 0.5) / 12
-      const a = widths.slice(0, index).reduce((a, b) => a + b, 0) + widths[index] / 2
-      const b = widths.reduce((a, b) => a + b) - a
-      const start = Math.round(x * length * (1 - widths[index] / 2 / a)) + 3
-      const end = Math.round(x * length + ((1 - x) * length * widths[index]) / 2 / b) - 3
-      return [start, end - start]
-    }
-    const [x, w] = span(head % 12, canvas.width),
-      [y, h] = span(Math.floor(head / 12), canvas.height)
-    const icon = document.createElement('canvas')
-    icon.width = icon.height = 96
-    const c = icon.getContext('2d')
-    c.imageSmoothingEnabled = false
-    c.drawImage(canvas, x, y, w, h, 0, 0, 96, 96)
-    return icon.toDataURL().split(',')[1]
-  }, data.head)
+  const icon = await page.evaluate(() => {
+    const photo = document.querySelector('canvas')
+    const crop = document.createElement('canvas')
+    crop.width = crop.height = 96
+    const r = document.querySelector('#top .drawing').getBoundingClientRect(),
+      u = r.width
+    crop
+      .getContext('2d')
+      .drawImage(photo, r.left + u * 0.64, r.top + u * 0.355, u * 0.14, u * 0.15, 0, 0, 96, 96)
+    return crop.toDataURL().split(',')[1]
+  })
   writeFileSync('src/app/icon.png', Buffer.from(icon, 'base64'))
-  for (const theme of ['dark', 'light']) {
-    await page.emulateMedia({ colorScheme: theme })
-    await page.waitForTimeout(100)
-    await page.locator('.maps').screenshot({ path: 'public/attention-' + theme + '.png' })
-  }
 } finally {
   await browser.close()
 }

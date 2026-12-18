@@ -12,7 +12,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props) {
   const project = getProjectBySlug((await params).slug)
   if (!project) notFound()
-  return { title: project.title + ' — ' + contactData.name, description: project.summary }
+  return { title: project.title + ' | ' + contactData.name, description: project.summary }
 }
 
 export default async function Project({ params }: Props) {
