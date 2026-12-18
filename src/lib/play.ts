@@ -1,7 +1,16 @@
+import { Arcade } from './phone'
 import { clamp } from './spring'
 import { squat } from './examples'
 import { count, lights, wrong, words, connection, type Actions } from './story'
 import data from './attention.json'
+
+// Multiple mismatches can share a column. Let the sweep reach them
+// separately within that cell so each correction has its own note.
+const thresholds = wrong.map((i) => {
+  const col = i % 12
+  const group = wrong.filter((other) => other % 12 === col)
+  return (col + 0.5 + (group.indexOf(i) - (group.length - 1) / 2) * 0.56) / 12
+})
 
 export function newGame() {
   return {
@@ -73,6 +82,8 @@ export class Play {
   sent = new Float64Array(132).fill(-10000)
   scan = 0
   found = new Set<number>()
+  arcade = new Arcade()
+  checking = false
   game = newGame()
   supports = [true, true, true]
   pose = { down: false, depth: 0, reps: 0 }
@@ -108,10 +119,10 @@ export class Play {
     this.sent[this.approved++] = now
     this.did.approved++
   }
-  sweep(value: number) {
+  sweep(value: number, phone = false) {
     this.scan = clamp(value)
-    for (const i of wrong)
-      if (((i % 12) + 0.5) / 12 <= this.scan && !this.found.has(i)) {
+    for (const [index, i] of wrong.entries())
+      if ((phone ? thresholds[index] : ((i % 12) + 0.5) / 12) <= this.scan && !this.found.has(i)) {
         this.found.add(i)
         this.did.caught++
       }

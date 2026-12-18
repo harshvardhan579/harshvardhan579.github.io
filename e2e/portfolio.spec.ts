@@ -61,6 +61,7 @@ test('the night is playable, remembers lights and closes with my actions', async
   await expect(bridge.locator('.prompt')).toContainText('three')
   const form = await scene(page, 7)
   await form.locator('.hit').press('End')
+  await expect(form.locator('.angle strong')).toHaveText('69°')
   await expect(form.locator('.prompt')).toContainText('stand')
   await form.locator('.hit').press('Home')
   await expect(form.locator('.prompt')).toContainText('1 rep')
@@ -89,6 +90,7 @@ test('reduced motion, page handoff and history keep a single canvas', async ({ p
   const gate = await scene(page, 3)
   await press(page, gate.locator('.action'))
   const canvas = await page.locator('canvas').elementHandle()
+  await gate.locator('[data-case]').scrollIntoViewIfNeeded()
   const y = await page.evaluate(() => scrollY)
   await press(page, gate.locator('[data-case]'))
   await expect(page).toHaveURL(/projects\/apiloom\/$/)
@@ -108,10 +110,21 @@ test('reduced motion, page handoff and history keep a single canvas', async ({ p
         document.documentElement.scrollWidth <= innerWidth
       )
     })
-    expect(inside, 'scene ' + i).toBe(true)
-    const controls = await s.locator('a:visible, button:visible, [tabindex="0"]:visible').evaluateAll(
-      (nodes) => nodes.filter((node) => (node as HTMLElement).tabIndex >= 0).length,
-    )
+    if (page.viewportSize()!.width < 500) {
+      const bounds = await s.evaluate((el) => {
+        const b = el.querySelector('.copy')!.getBoundingClientRect()
+        const band = document.querySelector('canvas')!.getBoundingClientRect()
+        return [
+          Math.round(b.top - band.bottom),
+          b.bottom <= el.getBoundingClientRect().bottom,
+          document.documentElement.scrollWidth <= innerWidth,
+        ]
+      })
+      expect(bounds).toEqual([18, true, true])
+    } else expect(inside, 'scene ' + i).toBe(true)
+    const controls = await s
+      .locator('a:visible, button:visible, [tabindex="0"]:visible')
+      .evaluateAll((nodes) => nodes.filter((node) => (node as HTMLElement).tabIndex >= 0).length)
     expect(controls).toBeLessThanOrEqual(6)
     if (i === 9) {
       await s.locator('.skills span').first().press('ArrowRight')

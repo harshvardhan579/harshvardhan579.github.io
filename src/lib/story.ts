@@ -25,6 +25,7 @@ export const skies = [
   '#ffb87d',
   '#ffdc94',
 ]
+export const roleColors = [0xffd27a, 0xffffff, 0xff9e8a, 0x8fb8ff]
 export const timeline = [
   { label: 'RIT', year: 2024 + 7 / 12, count: 21 },
   { label: 'Big Vision', year: 2023 + 4 / 12, count: 3 },

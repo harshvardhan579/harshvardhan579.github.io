@@ -1,3 +1,13 @@
+import {
+  calendar,
+  cellAt,
+  cross,
+  measureBand,
+  nextRole,
+  phoneProgress,
+  stepSize,
+  type Band,
+} from './phone'
 import { clamp, loop, reduced, Spring } from './spring'
 import { Play, advance, newGame } from './play'
 import { particles, facade, skyAt, smooth, css, type Box } from './windows'
@@ -6,7 +16,14 @@ import { figure } from './shapes'
 import { Sound } from './sound'
 import attention from './attention.json'
 
+const phoneLabels: Record<number, string> = {
+  0: 'Lights. Use arrows to move, then Space to light a cross.',
+  4: 'Run the number check',
+  5: 'Add a ball',
+  7: 'Hold Space to squat. Release to stand.',
+}
 export const session = () => ({
+  band: undefined as Band | undefined,
   play: new Play(),
   windows: particles(),
   audio: new Sound(),
@@ -84,6 +101,7 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     lastX = 0,
     lastY = 0
   let before = -1,
+    lastPaint = -1,
     awake = true,
     settling = true
   const icon = one('.hi'),
@@ -140,7 +158,9 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
           ? 'Welcome back. Every light is still on.'
           : 'Welcome back. You left ' + plural(n, 'light') + ' on.'
         : n === count
-          ? 'Full house. Tap to start over.'
+          ? mobile
+            ? 'Full house. Tap again to switch them off.'
+            : 'Full house. Tap to start over.'
           : n
             ? n + ' of 144 on.'
             : 'Lights out. Start again?',
@@ -183,17 +203,24 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
       setText(scene.button, p.approved === 132 ? 'Start again' : 'Let one through')
     }
     if (n === 4) {
+      if (mobile) text = 'Tap the windows to run the check.'
       if (p.found.size)
         text =
-          p.found.size === 7
-            ? 'All 7 caught. Clean draft.'
+          p.found.size === 7 && (!mobile || p.scan === 1)
+            ? 'All 7 caught. Clean draft.' + (mobile ? ' Tap to check again.' : '')
             : p.found.size + ' of 7 made-up numbers caught.'
-      value(n, p.scan * 100)
+      if (!mobile) value(n, p.scan * 100)
       scene.labels.style.setProperty('--sweep', pct(0.02 + p.scan * 0.96))
     }
     if (n === 5) {
+      if (mobile) text = 'Tap to add a ball.'
       if (p.game.cleared.size === 132) text = 'All 132 down. Tap to play again.'
-      else if (p.did.bricks) text = plural(p.did.bricks, 'window') + ' out.'
+      else if (mobile && p.arcade.playing) {
+        const balls = p.arcade.active
+        const hint = balls === 6 ? 'Six balls is the limit.' : 'Tap to add a ball.'
+        text = (p.did.bricks ? plural(p.did.bricks, 'window') + ' out. ' : '') + hint
+        scene.hit?.setAttribute('aria-label', plural(balls, 'ball') + '. ' + hint)
+      } else if (p.did.bricks) text = plural(p.did.bricks, 'window') + ' out.'
     }
     if (n === 6) {
       const k = p.supports.filter(Boolean).length
@@ -206,7 +233,8 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
       setText(scene.button, k ? 'Knock one out' : 'Put them back')
     }
     if (n === 7) {
-      if (p.pose.down) text = 'Now stand back up.'
+      if (mobile) text = 'Press and hold to squat. Let go to stand.'
+      if (p.pose.down) text = mobile ? 'Let go to stand.' : 'Now stand back up.'
       else if (p.pose.reps)
         text =
           plural(p.pose.reps, 'rep') +
@@ -227,52 +255,96 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
   }
   for (const s of scenes) if (s.n >= 3) describe(s.n)
 
+  const media = matchMedia('(max-width:819px) and (orientation:portrait)')
+  const bar = one('.topbar')
+  const hitLabels = scenes.map((s) => s.hit?.getAttribute('aria-label'))
+  let month = 7,
+    pillar = 1,
+    holding = false,
+    squatMoving = false
+  const grip = new Spring(0)
   function sizes() {
-    mobile = matchMedia('(max-width:819px) and (orientation:portrait)').matches
+    const changed = mobile !== media.matches
+    mobile = media.matches
     still = calm.matches
     W = document.documentElement.clientWidth
-    H = home ? document.documentElement.clientHeight : scenes[0].frame.offsetHeight
+    const screen = document.documentElement.clientHeight
+    const nav = bar.offsetHeight
+    state.band = mobile ? measureBand(W, screen, state.band) : undefined
+    const band = state.band
+    H = band ? nav + band.stage : home ? screen : scenes[0].frame.offsetHeight
+    if (band) {
+      root.style.setProperty('--band', H + 'px')
+      root.style.setProperty('--screen', band.screen + 'px')
+    }
+    root.toggleAttribute('data-compact', Boolean(band && band.screen <= 710))
+    root.toggleAttribute('data-short', Boolean(band && band.screen <= 610))
+    if (changed) {
+      pointer[0] = nameX = -1
+      dragging = holding = squatMoving = false
+      for (const [i, s] of scenes.entries()) {
+        s.frame.style.opacity = s.copy.style.transform = s.labels.style.opacity = ''
+        if (!s.hit) continue
+        if (s.n === 7) s.hit.style.left = s.hit.style.top = ''
+        const label = phoneLabels[s.n]
+        if (label) {
+          s.hit.setAttribute('aria-label', mobile ? label : hitLabels[i]!)
+          if (s.n === 4 || s.n === 5 || s.n === 7) {
+            s.hit.setAttribute('role', mobile ? 'button' : 'slider')
+            if (mobile) {
+              s.hit.removeAttribute('aria-orientation')
+              for (const a of ['min', 'max', 'now']) s.hit.removeAttribute('aria-value' + a)
+            } else {
+              s.hit.removeAttribute('aria-pressed')
+              s.hit.setAttribute('aria-orientation', s.n === 7 ? 'vertical' : 'horizontal')
+              s.hit.setAttribute('aria-valuemin', '0')
+              s.hit.setAttribute('aria-valuemax', '100')
+              value(
+                s.n,
+                s.n === 7
+                  ? p.pose.depth * 100
+                  : s.n === 5
+                    ? (p.game.aim / 0.78 + 0.5) * 100
+                    : p.scan * 100,
+              )
+            }
+          }
+        }
+      }
+      for (const n of [4, 5, 7]) describe(n)
+    }
     scale = Math.min(devicePixelRatio || 1, 2)
     if (canvas.width !== Math.round(W * scale)) canvas.width = Math.round(W * scale)
     if (canvas.height !== Math.round(H * scale)) canvas.height = Math.round(H * scale)
-    const nav = one('.topbar').offsetHeight
-    const bounds = scenes.map((s) => [
-      s.section.offsetTop,
-      s.copy.offsetHeight,
-      s.frame.clientHeight,
-      s.copy.offsetTop,
-    ])
+    const bounds = scenes.map((s) => [s.section.offsetTop, s.copy.offsetHeight, s.frame.clientHeight])
     scenes.forEach((s, i) => {
       const [top, ch, h] = bounds[i]
       s.top = top
-      const avail = h - ch - nav
-      let u = mobile
-        ? Math.min(W * 0.84, h * (h < 700 ? 0.36 : 0.39), Math.max(78, (avail - 44) / 1.16))
-        : Math.min(W * 0.44, h * 0.7)
-      if (s.n === 10 && mobile) u = Math.min(u, W * 0.59)
-      if (s.n === 1 && mobile) u = Math.min(W * 0.84, Math.max(120, (avail - 40) / 0.87))
+      const u = band ? Math.min(W * 0.88, band.stage * 0.94) : Math.min(W * 0.44, h * 0.7)
       const b =
         (s.box =
         boxes[s.n] =
           {
-            x: mobile ? W / 2 : W * 0.715,
-            y: mobile
-              ? nav + u * (s.n === 1 ? 0.41 : 0.57) + (s.n === 0 ? 10 : s.n === 1 ? 10 : 3)
-              : h * 0.53,
-            u: s.n === 9 ? Math.max(3, Math.min((h - ch - nav - 24) / 8, mobile ? 13 : 19)) : u,
+            x: band ? W / 2 : W * 0.715,
+            y: band ? nav + band.stage / 2 : h * 0.53,
+            u:
+              s.n === 9
+                ? band
+                  ? Math.min(16, band.stage * 0.052)
+                  : Math.max(3, Math.min((h - ch - nav - 24) / 8, 19))
+                : u,
+            phone: mobile,
           })
-      if (mobile && s.n !== 9) {
-        const bottom = b.y + u * (s.n === 1 ? 0.46 : 0.54)
-        s.copy.style.setProperty('--below', Math.max(10, (h - ch - bottom) * 0.48) + 'px')
-      } else s.copy.style.removeProperty('--below')
       s.art.style.width = s.art.style.height = u + 'px'
       s.art.style.left = b.x - u / 2 + 'px'
       s.art.style.top = b.y - u / 2 + 'px'
+      if (band && s.n === 1) s.art.style.setProperty('--pitch', stepSize(W, u) + 'px')
     })
-    for (const s of scenes) {
-      const b = s.copy.getBoundingClientRect()
-      s.edge = s.n === 9 ? s.copy.offsetTop + b.height : mobile ? s.copy.offsetTop : b.right
-    }
+    if (!mobile)
+      for (const s of scenes) {
+        const b = s.copy.getBoundingClientRect()
+        s.edge = s.n === 9 ? s.copy.offsetTop + b.height : b.right
+      }
     settling = true
     if (icon) measureName()
     wake()
@@ -308,24 +380,25 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     const y = Math.max(0, scrollY)
     let k = 0
     while (k < 11 && y >= scenes[k + 1].top) k++
+    if (state.band && k < 11) return k + phoneProgress(y, scenes[k + 1].top, state.band.screen)
     return k === 11 ? 11 : k + clamp((y - scenes[k].top) / (scenes[k + 1].top - scenes[k].top))
   }
   function updateText(f: number, k: number) {
     for (const s of scenes) {
       const d = f - s.n,
         a = Math.abs(d)
+      if (mobile) {
+        s.frame.toggleAttribute('data-active', s.n === k)
+        if (s.n === k) s.labels.style.opacity = String(still ? 1 : 1 - smooth((a - 0.05) / 0.23))
+        continue
+      }
       // A fast reversal can leave the skyline travelling through the text column.
       // Reveal each block only when the last trailing window clears it.
       let fade = still ? Number(s.n === k) : 1 - smooth((a - 0.25) / 0.25)
       if (!still && fade > 0 && home) {
         let gap = Infinity
         for (const w of windows.tiles) {
-          const edge =
-            s.n === 9
-              ? w.y - w.h / 2 - s.edge
-              : mobile
-                ? s.edge - (w.y + w.h / 2)
-                : w.x - w.w / 2 - s.edge
+          const edge = s.n === 9 ? w.y - w.h / 2 - s.edge : w.x - w.w / 2 - s.edge
           gap = Math.min(gap, edge)
         }
         fade *= smooth(gap / 14)
@@ -335,7 +408,7 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
       s.frame.style.opacity = String(fade)
       s.frame.toggleAttribute('data-active', s.n === k && fade > 0.1)
       if (shown) {
-        s.copy.style.transform = still ? '' : 'translateY(' + -d * (mobile ? 10 : 36) + 'px)'
+        s.copy.style.transform = still ? '' : 'translateY(' + -d * 36 + 'px)'
         s.labels.style.opacity = String(still ? 1 : 1 - smooth((a - 0.16) / 0.13))
       }
     }
@@ -344,6 +417,7 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     setText(clock, label)
   }
   function progressAt(k: number, q: number) {
+    if (mobile) return smooth(q)
     if (k === 8 || k === 9) return smooth((q - 0.35) / 0.3)
     if (k === 0) return smooth((q - 0.17) / 0.66)
     if (k === 10) return smooth((q - 0.15) / 0.77)
@@ -408,41 +482,78 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     }
     if (!still && rest && focus === 11) running = true
     if (!still && rest && focus === 0 && time - p.fullAt < 1500) running = true
-    if (focus === 5 && rest && p.game.cleared.size < 132 && (p.game.playing || !still)) {
+    if (mobile && focus === 4 && p.checking) {
+      sweep(still ? 1 : p.scan + dt / 1.6)
+      p.checking = p.scan < 1
+      running = running || p.checking
+    }
+    const playing = mobile ? p.arcade.playing : p.game.playing
+    if (focus === 5 && rest && p.game.cleared.size < 132 && (playing || !still)) {
       const old = p.game.cleared.size
-      if (advance(p.game, dt) && p.game.playing) audio.note(0)
-      if (p.game.cleared.size === 132) describe(5)
-      if (p.game.cleared.size > old && p.game.playing) {
-        p.did.bricks += p.game.cleared.size - old
+      const currentBalls = p.arcade.active
+      const bounce = mobile ? p.arcade.step(dt, p.game.cleared) : advance(p.game, dt)
+      if (bounce && playing) audio.note(0)
+      const score = p.game.cleared.size - old
+      if (score && playing) {
+        p.did.bricks += score
         audio.note(4 + (old % 9))
-        describe(5)
       }
+      if (mobile && p.game.cleared.size === 132 && !playing) p.game.cleared.clear()
+      if (
+        (score && playing) ||
+        p.game.cleared.size === 132 ||
+        (mobile && currentBalls !== p.arcade.active)
+      )
+        describe(5)
       running = true
     }
     if (focus === 7) {
-      if (!p.movedHip && !still && rest) {
+      if (mobile && squatMoving) {
+        if (still) grip.jump(grip.target)
+        squatMoving = grip.step(dt, holding ? 12 : 15)
+        bend(grip.value)
+        running = running || squatMoving
+      } else if (!mobile && !p.movedHip && !still && rest) {
         p.pose.depth = 0.44 * (1 - Math.cos(autoTime))
         autoTime += dt * 1.6
         running = true
       }
       const { angle: deg, x, y } = figure(p.pose.depth, () => {})
-      const hip = byId(7)!.hit!
-      hip.style.left = pct(0.5 + x)
-      hip.style.top = pct(0.5 + y)
+      if (!mobile) {
+        const hip = byId(7)!.hit!
+        hip.style.left = pct(0.5 + x)
+        hip.style.top = pct(0.5 + y)
+        value(7, 100 * p.pose.depth)
+      }
       setText(angle, deg + '°')
-      value(7, 100 * p.pose.depth)
     }
     if (focus === 10 && rest && !still) {
       running = running || [0, 1, 2, 5].includes(p.shape)
     }
     const c = context
     c.setTransform(scale, 0, 0, scale, 0, 0)
-    c.fillStyle = css(skyAt(k, q))
+    const sky = css(skyAt(k, q))
+    if (mobile && f !== lastPaint) {
+      root.style.setProperty('--back', sky)
+      lastPaint = f
+    }
+    c.fillStyle = sky
     c.fillRect(0, 0, W, H)
     if (k === 0 && flight < 1) facade(c, boxes[0], W, H, mobile, flight)
     const moving = windows.render(c, scale, k, flight, boxes, p, time, dt, W, H, still, pointer)
     if (settling || moving || still) updateText(f, focus)
     settling = moving
+    if (mobile && (focus === 1 || focus === 6) && byId(focus)?.hit?.matches(':focus-visible')) {
+      const b = boxes[focus],
+        q = stepSize(W, b.u)
+      c.setTransform(scale, 0, 0, scale, 0, 0)
+      c.strokeStyle = 'white'
+      c.lineWidth = 2
+      if (focus === 1)
+        c.strokeRect(b.x + 16 + ((month % 12) - 6) * q, b.y + (Math.floor(month / 12) - 3.5) * q, q, q)
+      else
+        c.strokeRect(b.x + ((pillar - 1) * 0.33 - 0.09) * b.u, b.y - 0.135 * b.u, 0.18 * b.u, 0.42 * b.u)
+    }
     if (focus === 0 && byId(0)?.hit?.matches(':focus-visible')) {
       const a = windows.tiles[p.cursor]
       c.setTransform(scale, 0, 0, scale, 0, 0)
@@ -480,7 +591,7 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
   function choose(i: number) {
     if (i === p.word || !p.matrix) return
     p.choose(i)
-    p.head = attention.head
+    if (!mobile) p.head = attention.head
     audio.note(i % 10)
     wordsChanged()
     wake()
@@ -510,7 +621,7 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
   }
   function sweep(x: number) {
     const old = p.found.size
-    p.sweep(x)
+    p.sweep(x, mobile)
     if (old !== p.found.size) audio.note(10 - p.found.size, 0.075, 0.6)
     describe(4)
     wake()
@@ -530,7 +641,7 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     wake()
   }
   function point(e: PointerEvent) {
-    if (!e.isPrimary) return
+    if (!e.isPrimary || mobile) return
     if (dragging) {
       bend(hipDepth + (e.clientY - hipStart) / boxes[7].u / 0.23)
       return
@@ -603,7 +714,197 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     nameX = -1
     wake()
   }
+  const timers = new Set<number>()
+  function flashCross(i: number) {
+    if (p.lights.every(Boolean)) {
+      for (const timer of timers) clearTimeout(timer)
+      timers.clear()
+      p.lights.fill(false)
+      p.fullAt = -Infinity
+      lightMessage()
+      save()
+      wake()
+      return
+    }
+    cross(i).forEach((index, j) => {
+      if (!j) {
+        light(index)
+        return
+      }
+      const timer = window.setTimeout(() => {
+        timers.delete(timer)
+        light(index)
+      }, j * 55)
+      timers.add(timer)
+    })
+  }
+  function selectMonth(i: number, toggle: boolean) {
+    if (i < 0) {
+      highlight(-1)
+      return
+    }
+    month = i
+    value(1, i + 1)
+    const roles = ['RIT', 'Big Vision', 'Learning Assistant', 'Penn State BS']
+    if (toggle) highlight(nextRole(i, p.row))
+    const label = new Date(2020, i, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    byId(1)?.hit?.setAttribute(
+      'aria-valuetext',
+      label + ', ' + (calendar[i].map((r) => roles[r]).join(', ') || 'empty'),
+    )
+    wake()
+  }
+  function serve() {
+    if (p.game.cleared.size === 132) p.game.cleared.clear()
+    p.arcade.playing = true
+    if (p.arcade.serve()) audio.note(3 + p.arcade.active)
+    describe(5)
+    wake()
+  }
+  function check() {
+    if (p.checking) return
+    p.checking = true
+    p.found.clear()
+    p.scan = 0
+    describe(4)
+    wake()
+  }
+  function gripChange(down: boolean, cancelled = false) {
+    if (cancelled) {
+      p.pose.down = false
+      p.pose.depth = 0
+      grip.jump(0)
+      describe(7)
+    }
+    if (holding === down) return
+    holding = down
+    grip.value = p.pose.depth
+    grip.target = Number(down)
+    squatMoving = true
+    byId(7)?.hit?.setAttribute('aria-pressed', String(down))
+    wake()
+  }
+  function vibrate() {
+    if (mobile && navigator.vibrate) navigator.vibrate(6)
+  }
+  let finger: { id: number; x: number; y: number; n: number; scroll: number } | undefined
+  function cancelTap() {
+    if (finger?.n === 7) gripChange(false, true)
+    finger = undefined
+  }
+  canvas.addEventListener(
+    'contextmenu',
+    (e) => {
+      if (mobile) e.preventDefault()
+    },
+    opts,
+  )
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!mobile || !e.isPrimary || e.button !== 0) {
+        cancelTap()
+        return
+      }
+      const cur = place(),
+        n = Math.round(cur)
+      if (Math.abs(cur - n) > 0.3) return
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, n, scroll: scrollY }
+      if (n === 7) gripChange(true)
+    },
+    { ...opts, passive: true },
+  )
+  const moved = (e: PointerEvent) =>
+    finger &&
+    (Math.hypot(e.clientX - finger.x, e.clientY - finger.y) > 10 ||
+      Math.abs(scrollY - finger.scroll) > 3)
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (finger?.id === e.pointerId && moved(e)) cancelTap()
+    },
+    { ...opts, passive: true },
+  )
+  window.addEventListener('pointercancel', cancelTap, opts)
+  window.addEventListener(
+    'blur',
+    () => {
+      cancelTap()
+      if (holding) gripChange(false, true)
+    },
+    opts,
+  )
+  window.addEventListener(
+    'pointerup',
+    (e) => {
+      if (!finger || finger.id !== e.pointerId) return
+      if (moved(e)) {
+        cancelTap()
+        return
+      }
+      const { n, x, y } = finger
+      finger = undefined
+      const b = boxes[n],
+        X = (x - b.x) / b.u,
+        Y = (y - b.y) / b.u
+      if (n === 0) {
+        const c = Math.round(X / 0.07 + 5.5),
+          r = Math.round(Y / 0.076 + 5.4)
+        if (!p.lights.every(Boolean) && (r < 0 || r > 11 || c < 0 || c > 11)) return
+        flashCross(r * 12 + c)
+      } else if (n === 1) selectMonth(cellAt(x - b.x, y - b.y, stepSize(W, b.u)), true)
+      else if (n === 2) {
+        const c = Math.floor(X / 0.08 + 6),
+          r = Math.floor(Y / 0.08 + 6)
+        if (c < 0 || c > 11 || r < 0 || r > 11) return
+        select(r * 12 + c)
+      } else if (n === 4) check()
+      else if (n === 5) serve()
+      else if (n === 6 && Math.abs(X) < 0.5 && Y > -0.25 && Y < 0.4) {
+        pillar = Math.max(0, Math.min(2, Math.round(X / 0.33) + 1))
+        value(6, pillar + 1)
+        action(6, pillar)
+      } else if (n === 7) gripChange(false)
+      else return
+      vibrate()
+    },
+    opts,
+  )
+  root.addEventListener(
+    'click',
+    (e) => {
+      if ((e.target as Element).closest('button')) vibrate()
+    },
+    opts,
+  )
   for (const s of scenes) {
+    if (s.n === 7) {
+      s.hit?.addEventListener(
+        'keyup',
+        (e) => {
+          if (mobile && (e.key === ' ' || e.key === 'Enter')) gripChange(false)
+        },
+        opts,
+      )
+      s.hit?.addEventListener(
+        'blur',
+        () => {
+          if (mobile) gripChange(false, true)
+        },
+        opts,
+      )
+    }
+    s.hit?.addEventListener(
+      'click',
+      (e) => {
+        if (mobile && e.detail === 0) {
+          if (s.n === 4) check()
+          if (s.n === 5) serve()
+          if (s.n === 7) gripChange(!holding)
+        }
+      },
+      opts,
+    )
     s.button?.addEventListener('click', () => action(s.n), opts)
     s.hit?.addEventListener(
       'keydown',
@@ -620,6 +921,35 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
         if (!(key in step) && key !== ' ' && key !== 'Enter') return
         e.preventDefault()
         const dx = step[key] ?? 0
+        if (mobile) {
+          if (s.n === 0 && !dx) {
+            flashCross(p.cursor)
+            return
+          }
+          if (s.n === 1) {
+            selectMonth(Math.min(83, Math.max(0, month + dx)), !dx)
+            return
+          }
+          if (s.n === 4) {
+            check()
+            return
+          }
+          if (s.n === 5) {
+            if (!e.repeat) serve()
+            return
+          }
+          if (s.n === 6) {
+            pillar = Math.max(0, Math.min(2, pillar + dx))
+            value(6, pillar + 1)
+            if (!dx) action(6, pillar)
+            wake()
+            return
+          }
+          if (s.n === 7) {
+            if (!e.repeat) gripChange(!dx || dx > 0)
+            return
+          }
+        }
         if (s.n === 0) {
           if (!dx && p.lights.every(Boolean)) {
             p.lights.fill(false)
@@ -647,7 +977,7 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
       s.hit?.addEventListener(
         'pointerdown',
         (e) => {
-          if (!e.isPrimary) return
+          if (mobile || !e.isPrimary) return
           s.hit!.setPointerCapture(e.pointerId)
           dragging = true
           hipStart = e.clientY
@@ -692,19 +1022,38 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
   }
   rows.forEach((r, i) => {
     for (const name of ['focus', 'pointerenter', 'click'])
-      r.addEventListener(name, () => highlight(i), opts)
+      r.addEventListener(
+        name,
+        () => {
+          if (!mobile) highlight(i)
+          else if (name === 'click') highlight(p.row === i ? -1 : i)
+        },
+        opts,
+      )
     r.addEventListener(
       'pointerleave',
       (e) => {
-        if (e.pointerType === 'mouse') highlight(-1)
+        if (!mobile && e.pointerType === 'mouse') highlight(-1)
       },
       opts,
     )
-    r.addEventListener('blur', () => highlight(-1), opts)
+    r.addEventListener(
+      'blur',
+      () => {
+        if (!mobile) highlight(-1)
+      },
+      opts,
+    )
   })
   shapes.forEach((b, i) => {
     for (const event of ['pointerenter', 'click', 'focus'])
-      b.addEventListener(event, () => shape(i), opts)
+      b.addEventListener(
+        event,
+        () => {
+          if (!mobile || event !== 'pointerenter') shape(i)
+        },
+        opts,
+      )
   })
   const skills = one('.skills')
   let note = 0
@@ -738,6 +1087,14 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     'focusin',
     (e) => {
       const target = (e.target as HTMLElement).closest<HTMLElement>('.scene')
+      if (mobile && target && home) {
+        const el = e.target as HTMLElement
+        if (el.matches('.hit')) target.scrollIntoView()
+        else if (el.matches(':focus-visible') && el.getBoundingClientRect().top < H + 18)
+          el.scrollIntoView({ block: 'start' })
+        wake()
+        return
+      }
       if (target && home && Math.abs(place() - Number(target.dataset.scene)) > 0.23)
         target.scrollIntoView()
       wake()
@@ -758,20 +1115,37 @@ export function mount(root: HTMLElement, state: Session, view: string, origin?: 
     },
     { ...opts, passive: true },
   )
-  window.addEventListener('resize', sizes, opts)
+  window.addEventListener(
+    'resize',
+    () => {
+      if (
+        media.matches &&
+        state.band &&
+        measureBand(
+          document.documentElement.clientWidth,
+          document.documentElement.clientHeight,
+          state.band,
+        ) === state.band
+      )
+        return
+      sizes()
+    },
+    opts,
+  )
   document.addEventListener('visibilitychange', wake, opts)
   calm.addEventListener('change', sizes, opts)
   root.dataset.ready = ''
   const observer = new ResizeObserver(sizes)
   for (const s of scenes) observer.observe(s.copy)
   sizes()
-  if (origin && !still) handoff = carry(byId(Math.round(place()))!, origin)
+  if (origin && !still && !mobile) handoff = carry(byId(Math.round(place()))!, origin)
   frame(1 / 60)
   void document.fonts.ready.then(() => {
     if (awake) sizes()
   })
   return () => {
     awake = false
+    for (const timer of timers) clearTimeout(timer)
     motion.stop()
     observer.disconnect()
     abort.abort()

@@ -6,7 +6,8 @@ import { projectsData, type Project } from '@/data/projects'
 import { skillsData } from '@/data/skills'
 import { profile } from '@/data/profile'
 import attention from '@/lib/attention.json'
-import { ids, skies, prompts, words, goals, timeline } from '@/lib/story'
+import { calendar } from '@/lib/phone'
+import { ids, skies, prompts, words, goals, timeline, roleColors } from '@/lib/story'
 
 function Greeting() {
   return (
@@ -65,7 +66,11 @@ function Timeline() {
       <h2>Where I&apos;ve been</h2>
       <div className="rows">
         {rows.map(([name, text], i) => (
-          <button data-row={i} key={i}>
+          <button
+            data-row={i}
+            key={i}
+            style={{ '--role': '#' + roleColors[i].toString(16) } as CSSProperties}
+          >
             <strong>{name}</strong>
             {text}
           </button>
@@ -235,6 +240,21 @@ export function Scene({ n, children }: { n: number; children: ReactNode }) {
       <div className="frame">
         <div className="copy">{children}</div>
         <div className="drawing">
+          {(n === 1 || n === 6) && (
+            <div
+              tabIndex={0}
+              className="hit phone-only requires-js"
+              role="slider"
+              aria-label={
+                n === 1
+                  ? 'Calendar. Move between months with the arrows and press Space to cycle roles.'
+                  : 'Choose a pillar with the arrows. Press Space to remove or replace it.'
+              }
+              aria-valuemin={1}
+              aria-valuemax={n === 1 ? 84 : 3}
+              aria-valuenow={n === 1 ? 8 : 2}
+            />
+          )}
           {slider && (
             <div
               className="hit requires-js"
@@ -250,6 +270,28 @@ export function Scene({ n, children }: { n: number; children: ReactNode }) {
           <div className="visual-labels" aria-hidden="true">
             {n === 1 && (
               <>
+                <div className="calendar phone-only">
+                  {[...'JFMAMJJASOND'].map((m, j) => (
+                    <span key={j} style={{ left: j - 5.5 + 'em', top: '-3.84em' }}>
+                      <b>{m}</b>
+                    </span>
+                  ))}
+                  {Array.from({ length: 7 }, (_, j) => (
+                    <span className="cal-year" key={j} style={{ top: j - 3 + 'em' }}>
+                      <b>{2020 + j}</b>
+                    </span>
+                  ))}
+                  {calendar.map(
+                    (roles, j) =>
+                      !roles.length && (
+                        <span
+                          className="empty"
+                          key={j}
+                          style={{ left: (j % 12) - 5.5 + 'em', top: Math.floor(j / 12) - 3 + 'em' }}
+                        />
+                      ),
+                  )}
+                </div>
                 {timeline.map((t, i) => (
                   <span
                     className="bar-label"

@@ -17,10 +17,18 @@ Next.js writes the export to `out/`. The preview server binds to loopback. Set `
 - `src/components/Story.tsx` renders the whole story as HTML. `Pages.tsx` contains the project headers, interviews, details and work list. Ordinary links and native details also work without JavaScript.
 - `src/lib/windows.ts` assigns each window a destination, size, angle and colour. Scroll position sets the two scenes and their blend. A spring keeps the current velocity when its destination changes. Reduced motion uses the nearest layout immediately. The browser owns scrolling.
 - `src/lib/night.ts` handles input and the drawing loop. `Site.tsx` keeps the same canvas, windows and play state when a visitor opens a project from home and goes back. All six detail pages have their own static URLs.
-- Tab reaches each interaction. Use arrows on the building, words, heads, checker, paddle, hips and skills. Space operates the selected light or moves the hips. A full squat counts after the knee passes below 95° and returns above 155°. On a phone the hip grip accepts vertical drags. The other drawings leave vertical swipes to the page.
+- Tab reaches each interaction. Use arrows on the building, words, heads, checker, paddle, hips and skills. Space operates the selected light or moves the hips. A full squat counts after the knee passes below 95° and returns above 155°. On a phone, hold the stage or the Space key to squat and release to stand.
 - The six project scenes are examples. The schedule compares first come, first served with all 256 assignments of eight jobs. The checker compares two arrays. No model or camera runs on the visitor’s device.
 - The only saved play state is a string of 144 lights in local storage. The closing line counts actions during this visit. Sound starts off. Web Audio builds each note from a shared pentatonic scale.
 - The work list at `/projects/` includes the 12 earlier builds. Links with `#work`, `#academic`, `#contact`, `?section=` and `?tab=` still resolve.
+
+## Try the phone layout
+
+On a trusted home Wi-Fi network, run `npm run dev -- --hostname "$(ipconfig getifaddr en0)" --port 3000` on a Mac whose Wi-Fi interface is en0. Open the Network address printed by Next.js in Safari on a phone connected to the same network. Stop the server with Control-C.
+
+In portrait below 820 px the canvas occupies the top band and the rest is ordinary scrolling HTML. The band keeps its size through toolbar changes up to 140 px. A vertical swipe can start anywhere in the band. The calendar splits months between simultaneous roles. Tap a month again to cycle the roles. Tapping the building lights a cross. Tap to run CivicPulse, add a ball in Pocket Arcade or knock out a support in NewsVerify. Phones with vibration support give a light tap.
+
+The month coordinates, measurements and multi-ball physics are in `src/lib/phone.ts`. Use `npm run benchmark -- --phone` for 390 × 664 and 375 × 548.
 
 ## Reproduce the attention data
 

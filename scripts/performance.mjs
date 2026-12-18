@@ -12,11 +12,16 @@ const stats = (times) => {
   }
 }
 const base = process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://127.0.0.1:3000'
-for (const [width, height] of [
-  [390, 844],
-  [360, 640],
-  [1440, 900],
-]) {
+for (const [width, height] of process.argv.includes('--phone')
+  ? [
+      [390, 664],
+      [375, 548],
+    ]
+  : [
+      [390, 844],
+      [360, 640],
+      [1440, 900],
+    ]) {
   const mobile = width < 500
   const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile })
   const session = await page.context().newCDPSession(page)

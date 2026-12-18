@@ -475,9 +475,12 @@ summary:hover {
     gap: 24px 32px;
   }
 }
+.phone-only {
+  display: none;
+}
 @media (max-width: 819px) and (orientation: portrait) {
   :root {
-    --bar: calc(56px + env(safe-area-inset-top));
+    --bar: calc(58px + env(safe-area-inset-top));
     --gutter: 20px;
   }
   main {
@@ -502,10 +505,159 @@ summary:hover {
   h2 {
     font-size: clamp(34px, 10vw, 46px);
   }
+  /* The band is independent of the native document. No transformed ancestor
+     between a fixed drawing and the viewport. */
+  main {
+    --band: calc(var(--bar) + clamp(190px, min(40svh, 92vw), 380px));
+    --screen: 100svh;
+    --back: #0b1029;
+  }
+  main[data-ready]:not([data-page='work'])::before,
+  main[data-ready]:not([data-page='work'])::after {
+    position: fixed;
+    inset: 0;
+    content: '';
+    pointer-events: none;
+    background: var(--back);
+    z-index: 0;
+  }
+  main[data-ready]:not([data-page='work'])::after {
+    top: var(--band);
+    bottom: auto;
+    height: 26px;
+    z-index: 3;
+    background: linear-gradient(var(--back), transparent);
+  }
+  canvas,
+  [data-page='home'] canvas {
+    position: fixed;
+    top: 0;
+    z-index: 3;
+    height: var(--band);
+    pointer-events: auto;
+    touch-action: pan-y pinch-zoom;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .scene,
+  [data-page='home'] .scene:not(:last-child),
+  [data-page='home'] .scene:last-child {
+    min-height: var(--screen);
+    padding: calc(var(--band) + 18px) var(--gutter) 64px;
+  }
+  [data-page='home'] .scene:last-child {
+    min-height: max(100svh, var(--screen));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
   .frame,
-  #top .frame {
-    align-items: flex-end;
-    padding-top: var(--bar);
+  #top .frame,
+  #skills .frame,
+  [data-page='home'][data-ready] .frame,
+  [data-page='home'] .frame {
+    display: block;
+    position: static;
+    height: auto;
+    padding: 0;
+    pointer-events: auto;
+  }
+  .copy,
+  .story-notes {
+    position: relative;
+    z-index: 1;
+  }
+  article .scene {
+    padding-bottom: 28px;
+  }
+  article .story-notes :is(section, details),
+  .copy :is(a, button, span[tabindex]) {
+    scroll-margin-top: calc(var(--band) + 26px);
+  }
+  .drawing {
+    position: fixed;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .frame[data-active] .hit,
+  [data-scene='7'] .hit {
+    pointer-events: none;
+    cursor: auto;
+    inset: 0 !important;
+    width: auto;
+    height: auto;
+    transform: none;
+    border-radius: 0;
+  }
+  .hit:focus-visible {
+    outline-offset: -2px;
+  }
+  .frame:not([data-active]) .visual-labels {
+    visibility: hidden;
+  }
+  .phone-only {
+    display: block;
+  }
+  .bar-label,
+  .year {
+    display: none;
+  }
+  .rows strong::before {
+    content: '';
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 9px;
+    border-radius: 3px;
+    background: var(--role);
+    vertical-align: 1px;
+  }
+  .calendar {
+    position: absolute;
+    left: calc(50% + 16px);
+    top: 50%;
+    font-size: var(--pitch);
+    line-height: 1;
+  }
+  .calendar span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    width: 1em;
+    height: 1em;
+  }
+  .calendar .cal-year {
+    right: calc(6em + 6px);
+    width: 32px;
+    transform: translateY(-50%);
+    justify-content: flex-end;
+  }
+  .calendar b {
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+  .calendar .empty {
+    width: 0.84em;
+    height: 0.84em;
+    background: #ffffff17;
+    border-radius: 0.12em;
+  }
+  .angle {
+    right: 0;
+    top: 4%;
+  }
+  .angle strong {
+    font-size: 29px;
+  }
+  .finish {
+    transform: translateX(-80%);
+  }
+  .finish:before {
+    left: 80%;
+  }
+  .story-notes footer {
+    padding-bottom: env(safe-area-inset-bottom);
   }
   .story-notes {
     padding-top: 18px;
@@ -515,7 +667,7 @@ summary:hover {
   }
   .copy {
     width: 100%;
-    margin-bottom: max(env(safe-area-inset-bottom), var(--below, 6svh));
+    margin-bottom: 0;
   }
   .copy > * + * {
     margin-top: 14px;
@@ -533,10 +685,7 @@ summary:hover {
   .sentence {
     font-size: 21px;
   }
-  #skills .frame {
-    align-items: flex-start;
-    padding-top: calc(var(--bar) + 4svh);
-  }
+
   #skills .copy {
     width: 100%;
     margin-bottom: 0;
@@ -565,7 +714,8 @@ summary:hover {
     padding-inline: 16px;
   }
 }
-@media (max-width: 819px) and (max-height: 710px), (max-height: 610px) {
+@media (max-width: 819px) and (orientation: landscape) and (max-height: 710px),
+  (min-width: 820px) and (max-height: 610px) {
   body {
     font-size: 15px;
   }
@@ -606,6 +756,66 @@ summary:hover {
   }
   #skills .frame {
     padding-top: calc(var(--bar) + 2svh);
+  }
+}
+@media (max-width: 819px) and (orientation: portrait) {
+  body {
+    font-size: 17px;
+    line-height: 1.48;
+  }
+  main[data-compact] {
+    font-size: 16px;
+    line-height: 1.43;
+  }
+  [data-compact] :is(h1, h2) {
+    font-size: 32px;
+  }
+  [data-compact] .by {
+    font-size: 14px;
+  }
+  [data-compact][data-page='home'] .prompt + .by {
+    display: none;
+  }
+  [data-compact] .copy > * + * {
+    margin-top: 10px;
+  }
+  [data-compact] .rows button {
+    padding: 4px 0;
+  }
+  [data-compact] .rows strong {
+    font-size: 17px;
+  }
+  [data-compact] .sentence {
+    font-size: 19px;
+  }
+  [data-short] .copy:has(.action) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 9px 14px;
+  }
+  [data-short] .copy:has(.action) > * {
+    grid-column: 1/-1;
+    margin-top: 0;
+  }
+  [data-short] .copy:has(.action) > .action {
+    grid-column: 1;
+    font-size: 15px;
+    padding-inline: 15px;
+  }
+  [data-short] .copy:has(.action) > .prompt {
+    grid-column: 2;
+    font-size: 14px;
+  }
+  [data-compact] .go {
+    min-height: 44px;
+    padding-inline: 18px;
+  }
+  [data-compact] .skills {
+    gap: 16px;
+  }
+  [data-compact] .skills p {
+    font-size: 15px;
   }
 }
 @media (max-width: 355px) {

@@ -136,7 +136,7 @@ export function drawShape(which: number, t: number, put: Paint) {
   }
 }
 
-export function figure(depth: number, put: Paint) {
+export function figure(depth: number, put: Paint, phone = false) {
   const p = pose(depth)
   const { hip, knee, ankle, shoulder, head, elbow, wrist } = p
   let i = 0
@@ -165,7 +165,8 @@ export function figure(depth: number, put: Paint) {
   limb(shoulder, elbow, 7, 0.033, 0)
   limb(elbow, wrist, 7, 0.032, 0)
   // Reserve one bright joint at the actual drag origin.
-  point(hip[0], hip[1], 0.077, 0.077, 0xffffff)
+  if (phone) point(hip[0], hip[1], 0.049, 0.04, white)
+  else point(hip[0], hip[1], 0.077, 0.077, 0xffffff)
   for (let j = 0; j < 20; j++) {
     const d = Math.sqrt(j + 0.5) * 3,
       a = j * 2.39996

@@ -1,6 +1,7 @@
+import { months, phoneMonths, calendar, stepSize } from './phone'
 import type { Play } from './play'
 import { clamp } from './spring'
-import { count, skies, random, timeline, best, fifo } from './story'
+import { count, skies, random, roleColors, best, fifo } from './story'
 import { drawShape, figure, tau, type Paint } from './shapes'
 
 const sky = skies.map((s) => parseInt(s.slice(1), 16))
@@ -19,9 +20,6 @@ const light = Array.from(
 )
 const seed = light.map((_, i) => random(i + 143)),
   noise = light.map((_, i) => random(i + 377))
-const months = timeline.flatMap((p, r) =>
-  Array.from({ length: p.count }, (_, m) => ({ r, year: p.year + (m + 0.5) / 12 })),
-)
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f
 export function smooth(f: number) {
   const u = clamp(f)
@@ -33,7 +31,7 @@ export const blend = (a: number, b: number, f: number) =>
   Math.round(lerp(a & 255, b & 255, f))
 export const css = (c: number) => '#' + c.toString(16).padStart(6, '0')
 
-export type Box = { x: number; y: number; u: number }
+export type Box = { x: number; y: number; u: number; phone?: boolean }
 export type Tile = { x: number; y: number; w: number; h: number; c: number; r: number }
 export const targets = () =>
   Array.from({ length: count }, () => ({ x: 0, y: 0, w: 1, h: 1, c: 0, r: 0 }))
@@ -65,10 +63,10 @@ export function layout(
     return
   }
   if (n === 7) {
-    figure(p.pose.depth, put)
+    figure(p.pose.depth, put, box.phone)
     return
   }
-  const muted = blend(sky[n], white, 0.15)
+  const muted = blend(sky[n], white, box.phone && (n === 3 || n === 4) ? 0.25 : 0.15)
   const sources = p.supports.filter(Boolean).length
   const elapsed = (t - p.fullAt) / 1000
   for (let i = 0; i < count; i++) {
@@ -86,7 +84,28 @@ export function layout(
         p.lights[i] ? blend(light[i], white, wave) : 0x0f1740,
       )
     } else if (n === 1) {
-      if (i >= months.length)
+      if (box.phone) {
+        const pitch = stepSize(width, u)
+        const q = pitch / u
+        if (i >= months.length) {
+          const dot = (i - months.length + 0.5) / (count - months.length)
+          put(i, 16 / u + (dot - 0.5) * 12 * q, 3.8 * q, 1.5 / u, 1.5 / u, 0x737e9e)
+        } else {
+          const { r, cell } = phoneMonths[i],
+            group = calendar[cell]
+          const height = (0.84 - (group.length - 1) * 0.075) / group.length
+          const position = -0.42 + height / 2 + group.indexOf(r) * (height + 0.075)
+          const color = p.row < 0 || p.row === r ? roleColors[r] : blend(sky[n], roleColors[r], 0.3)
+          put(
+            i,
+            16 / u + ((cell % 12) - 5.5) * q,
+            (Math.floor(cell / 12) - 3 + position) * q,
+            0.84 * q,
+            height * q,
+            color,
+          )
+        }
+      } else if (i >= months.length)
         put(i, (i - months.length + 0.5) / (count - months.length) - 0.5, 0.378, 0.007, 0.007, 0x878ead)
       else {
         const { year, r } = months[i],
@@ -97,9 +116,7 @@ export function layout(
           -0.288 + r * 0.19,
           0.0106,
           selected ? 0.108 : 0.078,
-          p.row < 0 || selected
-            ? [0xffe2a6, white, 0xffb596, 0xffc985][r]
-            : blend(sky[n], light[i], 0.42),
+          p.row < 0 || selected ? roleColors[r] : blend(sky[n], roleColors[r], 0.42),
         )
       }
     } else if (n === 2) {
@@ -166,6 +183,12 @@ export function layout(
             0.03,
             blend(lamp[2], 0xf08fb0, row / 10),
           )
+      } else if (box.phone) {
+        const { balls, paddle } = p.arcade
+        const b = balls[i - 138]
+        if (i < 138) put(i, paddle + (i - 134.5) * 0.038, 0.43, 0.036, 0.026, white)
+        else if (b) put(i, b.x, b.y, 0.034, 0.034, lamp[0])
+        else put(i, paddle + (i - 140.5) * 0.038, 0.43, 0.018, 0.015, 0x988bc0)
       } else if (i < 143) put(i, g.paddle + (i - 137) * 0.019, 0.417, 0.018, 0.023, white)
       else put(i, g.x, g.y, 0.032, 0.032, lamp[0])
     } else if (n === 6) {
@@ -302,7 +325,7 @@ export function facade(
 ) {
   const { x, y, u } = b
   const t = smooth(progress / 0.88),
-    base = mobile ? y + 0.54 * u : height,
+    base = height,
     top = y - 0.53 * u
   c.globalAlpha = 1 - t
   c.fillStyle = '#111a44'
@@ -330,7 +353,9 @@ export function facade(
     const sx = seed[i] * width,
       sy = noise[i] * height * (mobile ? 0.13 : 0.26)
     c.globalAlpha = (1 - t) * (0.28 + seed[i] * 0.5)
-    if (sx < x - u * 0.6 || sy < top - u * 0.1) c.fillRect(sx, sy, 1.5, 1.5)
+    if (mobile) {
+      if (Math.abs(sx - x) > u * 0.5) c.fillRect(sx, 2 * y - height + 8 + noise[i] * u * 0.25, 1.5, 1.5)
+    } else if (sx < x - u * 0.6 || sy < top - u * 0.1) c.fillRect(sx, sy, 1.5, 1.5)
   }
   c.globalAlpha = 1
 }
@@ -360,6 +385,7 @@ export function particles() {
     layout(starts, k, boxes[k], play, time, width, height, still)
     if (progress > 0) layout(ends, k + 1, boxes[k + 1], play, time, width, height, still)
     const unit = boxes[k].u
+    const phone = boxes[k].phone
     const reach = Math.min(width * 0.045, 65)
     let moving = false
     for (let i = 0; i < count; i++) {
@@ -388,7 +414,7 @@ export function particles() {
         // Keep a broad fan of warm windows as the two lanes become rooftops.
         x += arc * (seed[i] - 0.5) * width * 0.12
         y += arc * (noise[i] - 0.5) * height * 0.12
-        color = blend(color, 0xffe5ad, arc * 0.72)
+        color = blend(color, phone && k === 9 ? 0x52213f : 0xffe5ad, arc * 0.72)
       }
       if (k === 10 && arc) {
         color = blend(color, 0xfff6c9, Math.min(1, arc * 1.25))
@@ -398,21 +424,34 @@ export function particles() {
         x += Math.cos((i * tau) / 12 + t * 3) * radius
         y += Math.sin((i * tau) / 12 + t * 3) * radius
       }
+      if (phone && arc) {
+        // The phone stage is wide and shallow. Spend more of the arc sideways.
+        x += arc * Math.sin(i * 2.4 + t * 2) * width * (k < 2 ? 0.022 : 0.045)
+        if (k < 2) {
+          w *= 1 - 0.32 * arc
+          h *= 1 - 0.32 * arc
+        }
+        if (k === 3) color = blend(color, light[i], arc * 0.43)
+        const nav = 2 * boxes[k].y - height
+        y = Math.min(height - h / 2, Math.max(nav + h / 2, y))
+      }
       const s = tiles[i]
       const direct =
         still || fresh || (k === 5 && i >= 132 && !progress && Math.abs(s.y - y) < unit * 0.08)
       const omega =
-        k === 8 || k === 9
-          ? 96
-          : progress
-            ? 56 + noise[i] * 14
-            : k === 3
-              ? 26
-              : k === 6
-                ? 19 + seed[i] * 11
-                : k === 7
-                  ? 46
-                  : 29
+        phone && progress
+          ? 48 + noise[i] * 16
+          : k === 8 || k === 9
+            ? 96
+            : progress
+              ? 56 + noise[i] * 14
+              : k === 3
+                ? 26
+                : k === 6
+                  ? 19 + seed[i] * 11
+                  : k === 7
+                    ? 46
+                    : 29
       const decay = direct ? 0 : Math.exp(-dt * omega)
       const dx = s.x - x,
         dy = s.y - y
